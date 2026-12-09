@@ -210,6 +210,14 @@ function toolStep(toolName: string, input: JSONValue, output: JSONValue): ModelM
   ];
 }
 
+type LoadResult = Awaited<ReturnType<typeof loadContentTool>>;
+type Loaded = Extract<LoadResult, { body: string }>;
+
+/** 読めた結果だけを通す。失敗側にも`?: undefined`の同名の項目が付くので、`in`では絞れない。 */
+function isLoaded(result: LoadResult): result is Loaded {
+  return result.loaded && typeof result.body === 'string';
+}
+
 function fallback(reason: string, url: string): undefined {
   console.log(JSON.stringify({ quickClip: 'fallback', reason, url }));
   return undefined;
@@ -240,7 +248,7 @@ export async function runQuickClip(options: {
   const saved: SavedClip[] = [];
   try {
     const first = await loadContentTool(env, ownerId, { url });
-    if (!('loaded_ref' in first)) return fallback('load_failed', url);
+    if (!isLoaded(first)) return fallback('load_failed', url);
     prepared.push(...toolStep('load_content', { url }, first));
 
     const decision = await decidePage(env, first, linkCandidates(first.body, [url, first.url]));
@@ -250,7 +258,7 @@ export async function runQuickClip(options: {
       // 紹介ポストの紹介ポストまでは追わない。2段目も読み物でなければエージェントへ任せる。
       if (!decision.target) return fallback('target_unsure', url);
       const second = await loadContentTool(env, ownerId, { url: decision.target });
-      if (!('loaded_ref' in second)) return fallback('target_load_failed', url);
+      if (!isLoaded(second)) return fallback('target_load_failed', url);
       prepared.push(...toolStep('load_content', { url: decision.target }, second));
       const again = await decidePage(env, second, []);
       if (again.kind !== 'article') return fallback('target_not_article', url);
