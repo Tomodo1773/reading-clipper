@@ -3,6 +3,7 @@ import { SlackAPIClient } from 'slack-edge';
 import { runChatTurn } from './chat';
 import { clipReplyBlocks } from './dismiss';
 import { asClipError, ClipError, settleQueueFailure } from './errors';
+import { runQuickClip } from './quick-clip';
 import type { ChatJob, Env } from './types';
 
 /** 詫びを出す回。配達を諦める回数そのものはqueue側の`max_retries`が持つ。 */
@@ -43,12 +44,15 @@ export async function handleQueueMessage(message: Message<ChatJob>, env: Env): P
     const stored = await thread.load(job.jobId);
     let { reply, saved } = stored;
     if (reply === undefined) {
-      const turn = await runChatTurn({
+      const turnOptions = {
         env,
         history: stored.history.map((message) => JSON.parse(message) as ModelMessage),
         userText: job.text,
         receivedAt: job.receivedAt,
-      });
+      };
+      // URLだけのメッセージは、保存までをコードとDecisionモデルで済ませる。
+      // 判断がつかなければ何も残さずに戻るので、今までどおりエージェントが回す（ADR 0039）。
+      const turn = (await runQuickClip(turnOptions)) ?? (await runChatTurn(turnOptions));
       await thread.save(
         job.jobId,
         turn.appended.map((message) => JSON.stringify(message)),

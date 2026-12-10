@@ -44,6 +44,10 @@ Slack Botと同じCoreの機能を、Streamable HTTPのremote MCPとして公開
 
 Slack Events APIの受付では、3秒制限に収まるようQueueへ登録するところまでを行う。本文取得、AI処理、GitHub保存はQueue consumerで実行し、保存後の翻訳は別のQueueへ分ける。外部サービスの応答待ちや再試行をSlackの受付から切り離す構成。
 
+### 保存する記事はDecisionモデルで決め、生成モデルは返信の1回だけ呼ぶ
+
+URLだけが送られたときは、本文の取得から保存までをコードで進める。それが記事そのものか、別の記事を紹介する投稿か、本文が何語かは、文章を書かずに選択肢ごとの確率だけを返すGeminiのDecisionモデルが決める。生成モデルは保存後の返信を書く1回だけになるので、記事本文を何度も送り直さずに済み、返信も早い。確率が閾値に届かないときは、ツールを使うエージェントへそのまま任せる。根拠と代替案は[ADR 0039](docs/adr/0039-decide-the-clip-target-with-a-decision-model.md)。
+
 ### URL種別ごとに取得経路を選ぶ
 
 リダイレクト先を確定してからURLの種類を判定し、QiitaはMarkdown、Zennは専用API、XはX API、arXivはLaTeXMLの全文HTML、Speaker Deckとドクセルは構造化データから本文を組み立てる。それ以外のWebページはFirecrawlで取得し、各経路の結果を共通のMarkdownへそろえる。
@@ -65,7 +69,7 @@ Slack Events APIの受付では、3秒制限に収まるようQueueへ登録す�
 | 非同期処理 | Cloudflare Queues | Slack受付と本文処理、保存後の翻訳を分離 |
 | 会話・参照状態 | Cloudflare Durable Objects | Slackスレッドの会話履歴、ツール参照の保持 |
 | 読書状態 | Cloudflare D1 / Cron Triggers | 片付け状態、ダイジェストの表示履歴、週次実行 |
-| AI | Vercel AI SDK / Gemini / Cloudflare AI Gateway | 要約、質問応答、保存対象の判断、翻訳 |
+| AI | Vercel AI SDK / Gemini / Gemini Decisions API / Cloudflare AI Gateway | 要約、質問応答、保存対象の判断、翻訳 |
 | 本文取得 | Qiita / Zenn / X / arXiv / Speaker Deck / ドクセル / Firecrawl | URLごとの本文取得 |
 | 保存 | GitHub App / Contents API | privateリポジトリへのMarkdown保存 |
 | 表示 | marked | 保存済みMarkdownのHTML化 |

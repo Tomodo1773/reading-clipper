@@ -10,6 +10,9 @@ import type { Env } from './types';
  * Geminiのキーはゲートウェイ側にStored Keys（BYOK）として置いてあり、Workerは持たない。
  * providerは`apiKey`を必須にしているためプレースホルダを渡し、実際に送る
  * `x-goog-api-key`はundefinedで落とす。認証は`cf-aig-authorization`だけで通る。
+ *
+ * Decisionモデル（`decisionModel`）も同じproviderから作る。`/v1beta/decisions`へ送るので、
+ * 生成モデルと同じゲートウェイの経路をそのまま通る（ADR 0039）。
  */
 export function createProvider(env: Env) {
   return createGoogleGenerativeAI({

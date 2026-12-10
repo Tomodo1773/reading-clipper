@@ -1,6 +1,7 @@
 export type ProcessingStage =
   | 'validation'
   | 'fetch'
+  | 'decision'
   | 'chat'
   | 'github'
   | 'slack'

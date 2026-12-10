@@ -70,6 +70,8 @@ export interface Env {
   CLIPS: D1Database;
   AI_GATEWAY_ID: string;
   AI_MODEL: string;
+  /** 保存するURLを決めるDecisionモデル。文章は書かず、選択肢ごとの確率だけを返す（ADR 0039）。 */
+  DECISION_MODEL: string;
   /** 通常BotとMCP Core RPCが共有する単一利用者の内部ID。 */
   TOOL_OWNER_ID: string;
 

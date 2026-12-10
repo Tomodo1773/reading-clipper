@@ -90,6 +90,13 @@ const SYSTEM_PROMPT = `あなたは、送られてきた記事に先に目を通
  */
 const MAX_STEPS = 8;
 
+/** 1ターンで会話へ足すものと、Slackへ返す文。 */
+export interface ChatTurn {
+  appended: ModelMessage[];
+  reply: string;
+  saved: SavedClip[];
+}
+
 /**
  * 1ターンぶんの会話を進める。
  *
@@ -103,9 +110,60 @@ export async function runChatTurn(options: {
   history: ModelMessage[];
   userText: string;
   receivedAt: string;
-}): Promise<{ appended: ModelMessage[]; reply: string; saved: SavedClip[] }> {
+}): Promise<ChatTurn> {
   const userMessage: ModelMessage = { role: 'user', content: options.userText };
+  const result = await callModel({
+    env: options.env,
+    messages: [...options.history, userMessage],
+    receivedAt: options.receivedAt,
+    replyOnly: false,
+  });
+  return {
+    appended: [userMessage, ...result.responseMessages],
+    reply: result.reply,
+    saved: savedClips(result.staticToolResults),
+  };
+}
 
+/**
+ * 読み込みと保存がコード側で済んだターンに、返信だけを書かせる（ADR 0039）。
+ *
+ * `prepared`はユーザーの発言と、済ませたツール呼び出しとその結果。エージェントが自分で
+ * 呼んだときと同じ形で会話へ残すので、後の質問では手元の本文を読んで答えられる。
+ * モデルにはツールを呼ばせない。本文をモデルへ送るのはこの1回だけになる。
+ */
+export async function replyToPreparedTurn(options: {
+  env: Env;
+  history: ModelMessage[];
+  prepared: ModelMessage[];
+  saved: SavedClip[];
+  receivedAt: string;
+}): Promise<ChatTurn> {
+  const result = await callModel({
+    env: options.env,
+    messages: [...options.history, ...options.prepared],
+    receivedAt: options.receivedAt,
+    replyOnly: true,
+  });
+  return {
+    appended: [...options.prepared, ...result.responseMessages],
+    reply: result.reply,
+    saved: options.saved,
+  };
+}
+
+/**
+ * モデルを呼ぶ。`replyOnly`ならツールを宣言だけしてモデルには呼ばせない。
+ *
+ * 宣言まで外さないのは、会話に残るツール呼び出しの相手を消さないため。`@ai-sdk/google`も
+ * `toolChoice: 'none'`では関数の宣言を残し、google_searchのようなサーバー側のツールだけを外す。
+ */
+async function callModel(options: {
+  env: Env;
+  messages: ModelMessage[];
+  receivedAt: string;
+  replyOnly: boolean;
+}) {
   const google = createProvider(options.env);
 
   let result;
@@ -113,9 +171,11 @@ export async function runChatTurn(options: {
     result = await generateText({
       model: google(options.env.AI_MODEL),
       system: SYSTEM_PROMPT,
-      messages: [...options.history, userMessage],
+      messages: options.messages,
       tools: createTools(options.env, options.env.TOOL_OWNER_ID, options.receivedAt, google),
-      stopWhen: stepCountIs(MAX_STEPS),
+      ...(options.replyOnly
+        ? { toolChoice: 'none' as const, stopWhen: stepCountIs(1) }
+        : { stopWhen: stepCountIs(MAX_STEPS) }),
       // 毎回同じ言い回しに寄らせないため、事実の要約としては高めの温度にする（ADR 0004）。
       temperature: 0.8,
     });
@@ -126,9 +186,9 @@ export async function runChatTurn(options: {
   const reply = result.text.trim();
   if (!reply) throw new ClipError('AI response contained no text', 'chat', true);
   return {
-    appended: [userMessage, ...result.responseMessages],
     reply,
-    saved: savedClips(result.staticToolResults),
+    responseMessages: result.responseMessages,
+    staticToolResults: result.staticToolResults,
   };
 }
 

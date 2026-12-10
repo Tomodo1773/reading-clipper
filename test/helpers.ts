@@ -36,6 +36,7 @@ export function makeEnv(overrides: Partial<Env> = {}): Env {
     // ここだけは`wrangler.jsonc`の`vars`から取る。google_searchと保存のツールの併用を守る
     // 回帰テストは、実際にデプロイされるモデル名で走らないと意味がない（ADR 0009）。
     AI_MODEL: testEnv.AI_MODEL,
+    DECISION_MODEL: testEnv.DECISION_MODEL,
     TOOL_OWNER_ID: toolOwnerId,
     CLOUDFLARE_ACCOUNT_ID: 'test-account',
     SLACK_SIGNING_SECRET: 'test-signing-secret',
