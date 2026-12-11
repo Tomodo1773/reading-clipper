@@ -20,7 +20,7 @@
 | `src/processor.ts` | Queue consumer。1ジョブの実行とエラーのステージ分類 |
 | `src/ai.ts` | モデルのprovider生成と、モデル呼び出しの失敗分類。会話・翻訳・Decisionモデルで共有します |
 | `src/chat.ts` | AI SDKでのモデル呼び出し1ターン。保存まで済んだターンに返信だけを書かせる入口も持ちます |
-| `src/quick-clip.ts` | URLだけのメッセージを、Decisionモデルの判断で保存まで進める。自信が無ければ何も残さずエージェントへ戻します（ADR 0039） |
+| `src/quick-clip.ts` | URLだけのメッセージを、Decisionモデルの判断で保存まで進める。自信が無ければ何も残さずエージェントへ戻します（ADR 0039、0040） |
 | `src/tool-contract.ts` | BotとMCP Edgeで共有するツール名・schema・説明 |
 | `src/tools.ts` | 共通ツール処理とAI SDK adapter（読む／保存する／一覧する／探す／消す） |
 | `src/core-rpc.ts` / `src/mcp-edge.ts` / `src/web.ts` | Service Binding RPCと2つの公開境界。MCPは`/mcp`だけ、Webは閲覧ページとアイコンを持ちます。境界は受け渡しだけで、画面はCoreが組み立てます（ADR 0036）。Web境界はAccess policyを認証の正本とし、アプリ内で本人を照合しません |
