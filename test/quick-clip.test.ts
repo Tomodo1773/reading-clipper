@@ -36,14 +36,10 @@ interface DecisionQuestionBody {
   criteria?: Record<string, string | null>;
 }
 
-/** choiceは[選択肢, 確率]、boolean(noul)はP(true)の数値。 */
 type PickValue = [option: string, probability: number] | number;
 type Picks = Record<string, PickValue | undefined>;
 
-/**
- * Decisions APIの応答。SDKは確率の合計と最大値まで検証するので、届いた質問の種別に合わせて
- * 応答を組み立てる。
- */
+/** Decisions APIの応答をSDKの検証に通る形で組み立てる。 */
 function decisionReply(questions: Record<string, DecisionQuestionBody>, picks: Picks): Response {
   const answers = Object.fromEntries(
     Object.entries(questions).map(([id, question]) => {
@@ -83,10 +79,6 @@ type DecisionHandler = (
   body: { input: unknown; questions: Record<string, DecisionQuestionBody> },
 ) => Picks | Response;
 
-/**
- * `decisions`は配列なら呼ばれた順に返し、関数なら質問内容に応じて返す（並列呼び出しでも順序に依存しない）。
- * 記事の取得、GitHub、ToolStateは実物のコードを通す。
- */
 function mockWorld(options: {
   decisions: (Picks | Response)[] | DecisionHandler;
   postText?: string;
@@ -242,18 +234,15 @@ describe('quick clip', () => {
     expect(turn?.saved).toEqual([{ path: 'clips/Worker設計.md', title: 'Worker設計' }]);
     expect(turn?.reply).toBe('置いておいたわ。');
 
-    // Qiitaはfetcherのsourceで元記事と確定するので、kindを聞かずにlanguageだけ聞く（ADR 0040）。
     expect(recorded.decisionBodies).toHaveLength(1);
     expect(Object.keys(recorded.decisionBodies[0]?.questions ?? {})).toEqual(['language']);
     expect(JSON.stringify(recorded.decisionBodies[0]?.input)).toContain('Queueで重い処理を分離する。');
 
-    // 生成モデルは返信を書く1回だけで、ツールは呼ばせない。
     expect(recorded.modelBodies).toHaveLength(1);
     expect(recorded.modelBodies[0]?.toolConfig).toMatchObject({
       functionCallingConfig: { mode: 'NONE' },
     });
 
-    // 会話には、エージェントが自分で呼んだときと同じ形で残る。続く質問は手元の本文で答えられる。
     expect(turn?.appended.map((message) => message.role)).toEqual([
       'user',
       'assistant',
@@ -316,9 +305,7 @@ describe('quick clip', () => {
 
     const turn = await run(`<${POST}>`);
 
-    // 紹介していたPostは保存せず、本命のリンク先だけ保存する（ADR 0012、0040）。
     expect(recorded.savedPaths).toEqual(['clips/Scaling-Artifacts.md']);
-    // 1回目(post kind/lang) + 2回目(link boolean) + 3回目並列(target kind/lang, matches_post) = 4回
     expect(recorded.decisionBodies).toHaveLength(4);
     const linkDecision = recorded.decisionBodies.find((body) => 'link_001' in body.questions);
     expect(linkDecision?.questions.link_001?.type).toBe('noul');
@@ -373,8 +360,22 @@ describe('quick clip', () => {
     });
 
     expect(await run(POST)).toBeUndefined();
-    // リンク候補が0本なので、リンク判定のDecisionは呼ばずにすぐエージェントへ渡す。
     expect(recorded.decisionBodies).toHaveLength(1);
+    expect(recorded.savedPaths).toEqual([]);
+    expect(recorded.modelBodies).toEqual([]);
+  });
+
+  it('hands off to the agent when the target link resolves back to the same page', async () => {
+    const recorded = mockWorld({
+      postText: '同じ投稿への別URL https://twitter.com/bob/status/123',
+      decisions: [
+        { kind: ['introduction', 0.95], language: ['ja', 0.99] },
+        { link_001: 0.95 },
+      ],
+    });
+
+    expect(await run(POST)).toBeUndefined();
+    expect(recorded.decisionBodies).toHaveLength(2);
     expect(recorded.savedPaths).toEqual([]);
     expect(recorded.modelBodies).toEqual([]);
   });
@@ -416,43 +417,23 @@ describe('quick clip', () => {
     expect(recorded.modelBodies).toEqual([]);
   });
 
-  it('replies without saving when the page is confidently classified as comment_only', async () => {
-    const recorded = mockWorld({
+  it('leaves comment_only and not_article pages to the agent instead of saving', async () => {
+    const commentRecorded = mockWorld({
       postText: '今日の勉強会楽しかった！',
       decisions: [{ kind: ['comment_only', 0.98], language: ['ja', 0.99] }],
-      model: [modelResponse([{ text: 'それはただの感想ね、記事じゃないから保存していないわ。' }])],
     });
+    expect(await run(POST)).toBeUndefined();
+    expect(commentRecorded.savedPaths).toEqual([]);
+    expect(commentRecorded.modelBodies).toEqual([]);
 
-    const turn = await run(POST);
-
-    expect(recorded.savedPaths).toEqual([]);
-    expect(turn?.saved).toEqual([]);
-    expect(turn?.reply).toBe('それはただの感想ね、記事じゃないから保存していないわ。');
-    expect(toolCalls(turn?.appended ?? [])).toEqual([{ toolName: 'load_content', input: { url: POST } }]);
-    expect(recorded.modelBodies).toHaveLength(1);
-    expect(recorded.modelBodies[0]?.toolConfig).toMatchObject({
-      functionCallingConfig: { mode: 'NONE' },
-    });
-  });
-
-  it('replies without saving when the page is confidently classified as not_article', async () => {
-    const recorded = mockWorld({
-      webPages: {
-        [WEB_ARTICLE]: { title: 'Sign in', markdown: 'Sign in to continue' },
-      },
+    vi.restoreAllMocks();
+    const notArticleRecorded = mockWorld({
+      webPages: { [WEB_ARTICLE]: { title: 'Sign in', markdown: 'Sign in to continue' } },
       decisions: [{ kind: ['not_article', 0.99], language: ['en', 0.99] }],
-      model: [modelResponse([{ text: 'ログイン画面が返ってきたわ。記事じゃないから保存していないわよ。' }])],
     });
-
-    const turn = await run(WEB_ARTICLE);
-
-    expect(recorded.savedPaths).toEqual([]);
-    expect(turn?.saved).toEqual([]);
-    expect(turn?.reply).toBe('ログイン画面が返ってきたわ。記事じゃないから保存していないわよ。');
-    expect(toolCalls(turn?.appended ?? [])).toEqual([
-      { toolName: 'load_content', input: { url: WEB_ARTICLE } },
-    ]);
-    expect(recorded.modelBodies).toHaveLength(1);
+    expect(await run(WEB_ARTICLE)).toBeUndefined();
+    expect(notArticleRecorded.savedPaths).toEqual([]);
+    expect(notArticleRecorded.modelBodies).toEqual([]);
   });
 
   it('leaves the turn to the agent when the kind decision is not confident', async () => {

@@ -18,23 +18,14 @@ import type { ClipSource, Env, SavedClip } from './types';
  */
 const MIN_CONFIDENCE = 0.8;
 
-/**
- * Decisionモデルへ渡す本文の長さ。記事の種類も言語も、冒頭で決まる。
- * 紹介元とリンク先を突き合わせる2回目では、投稿側も先頭を切り出して並べる。
- */
+/** Decisionモデルへ渡す本文の長さ。種類も言語も冒頭で決まる。 */
 const DECISION_INPUT_CHARS = 8_000;
 const POST_INPUT_CHARS = 4_000;
 
-/**
- * 紹介ポストのリンク候補を1本ずつbooleanで問う上限。
- * 通常のSNS投稿でこれを超える本数のリンクが並ぶことは稀で、超えるならエージェントへ任せる。
- */
+/** 紹介ポストのリンク候補を1本ずつbooleanで問う上限。超えたらエージェントへ任せる。 */
 const MAX_TARGET_LINK_QUESTIONS = 20;
 
-/**
- * fetcherの取得元だけで「元記事そのもの」と確定できる種別（ADR 0040）。
- * これらのページはkindをDecisionモデルへ問わず、言語だけを判定する。
- */
+/** fetcherのsourceだけで元記事と確定できる種別（ADR 0040）。 */
 const ALWAYS_ARTICLE_SOURCES = new Set<ClipSource>([
   'qiita',
   'zenn',
@@ -99,16 +90,16 @@ export function linkCandidates(markdown: string, exclude: string[]): string[] {
 const KIND_QUESTION = {
   type: 'choice',
   instructions:
-    'このページが元記事そのものか、別の記事を紹介する投稿か、感想だけか、読み物でないかを判定する。判断の軸は「このページの中身は、どこか1つのリンク先（またはリプライ先にあると明記された元記事）を読めば分かるか」である。',
+    'このページの中身は、どこか1つのリンク先（または元記事）を読めば分かるかという軸で4つに分類する。',
   criteria: {
     article:
-      '元記事。それ自体が独立した記事・読み物（ブログ記事、技術解説、ドキュメント、複数トピックのまとめ記事、X Article、書き手自身の体験・インタビュー・独自調査をまとめた投稿）。参考リンクや出典リンクが多数あっても、あるいはリンクもリプライ誘導も無く他社技術を解説する完結した長文記事であっても、特定の別記事を紹介・誘導するものではなくそれ自体が独立した本文ならこちら。',
+      '元記事。ブログ、解説、ドキュメント、まとめ記事、書き手自身のオリジナル記事など、それ自体が独立した読み物。参考リンクが多くても、特定の別記事の要約・紹介でなければこちら。',
     introduction:
-      '紹介。SNS投稿で、主題が別の記事・ブログ・発表・スライド等の紹介・共有にあるもの。投稿の長さは関係ない。リンク先の内容を詳しく要約・箇条書きしたり自分の所感を添えた長い投稿、引用元ポストに記事リンクが含まれる投稿、リンクを本文に貼らず「公式はリプ」「URLはリプ」等と元記事が別にあることを明記している投稿もこちら。',
+      '紹介。別の記事・発表・資料の内容を紹介・要約・共有するSNS投稿。文字数の長さや所感の有無は関係なく、本命の中身がリンク先や別の元記事にあるならこちら。',
     comment_only:
-      '感想だけ。元記事も具体的な知見の本文も無く、別の記事の紹介（引用元の記事リンク含む）でもない、単なる感想・つぶやき・雑談だけの投稿。',
+      '感想だけ。元記事も中身のある本文も無く、別の記事の紹介でもない単なる感想やつぶやき。',
     not_article:
-      '読み物でない。ログイン画面、認証壁、同意画面、Bot検証、エラーページ、中身の無い中継ページなど、記事本文が取得できていないページ。',
+      '読み物でない。ログイン画面、同意画面、Bot検証、エラーページ、中身の無い中継ページ。',
   },
 } as const satisfies DecisionQuestion;
 
@@ -120,15 +111,13 @@ const LANGUAGE_QUESTION = {
 
 const MATCHES_POST_QUESTION = {
   type: 'boolean',
-  instructions:
-    '[紹介元の投稿]が主題として紹介している記事・資料は、[リンク先のページ]のことか。同じサイトや似た分野の別記事・参考資料・トップページならfalse。',
+  instructions: '[紹介元の投稿]が主題として紹介している記事・資料は、[リンク先のページ]のことか。',
   criteria: {
-    true: '紹介元の投稿が述べている内容・対象は、このリンク先のページそのものである',
-    false: '別の記事、単なる参考リンク、サイトトップ、あるいは内容が一致しないページである',
+    true: '投稿が紹介・要約している対象はこのページそのものである',
+    false: '同じサイトや似た分野の別記事、参考資料、トップページなど別のページである',
   },
 } as const satisfies DecisionQuestion;
 
-/** 質問IDはリンクの並び順。 */
 function linkKey(index: number): string {
   return `link_${String(index + 1).padStart(3, '0')}`;
 }
@@ -136,15 +125,14 @@ function linkKey(index: number): string {
 function isTargetLinkQuestion(url: string): DecisionQuestion {
   return {
     type: 'boolean',
-    instructions: `この投稿が紹介・共有している記事や資料のリンクに「${url}」が含まれるか。記事の一部だけを取り上げて紹介している場合や、複数の記事を並べて紹介している投稿の各リンクもtrue。本文中で補足・比較・出典として触れただけの参考リンクや、引用元SNSポスト自体のURLはfalse。`,
+    instructions: `この投稿が紹介・共有している記事や資料として「${url}」を読むべきか。`,
     criteria: {
-      true: 'この投稿が紹介・共有している対象の記事・資料のURLである',
-      false: '紹介対象の記事ではない（補足や比較のための参考リンク、引用元SNSポストのURL、プロフィール等）',
+      true: '投稿が紹介している本命の記事・資料（複数紹介ならその1つ、引用先自体が元記事ならそのURL）',
+      false: '補足や比較のための参考リンク、プロフィール、または本命の記事リンクが別にあるときの付随リンク',
     },
   };
 }
 
-/** 確率が閾値に届いた選択肢だけを返す。届かなければ「決めない」。 */
 function confidentChoice(
   answer: DecisionAnswer<DecisionQuestion> | undefined,
 ): { choice?: string; probability?: number } {
@@ -154,7 +142,7 @@ function confidentChoice(
   return probability >= MIN_CONFIDENCE ? { choice: answer.choice, probability } : { probability };
 }
 
-/** booleanの確率はP(true)。閾値以上ならtrue、1-閾値以下ならfalse、その間は「決めない」。 */
+/** booleanの確率はP(true)。閾値以上をtrue、1-閾値以下をfalse、その間を未確定とする。 */
 function confidentBoolean(
   answer: DecisionAnswer<DecisionQuestion> | undefined,
 ): { value?: boolean; probability?: number } {
@@ -187,12 +175,7 @@ function formatPage(page: LoadedPage, limit = DECISION_INPUT_CHARS): string {
   ].join('\n');
 }
 
-/**
- * 読み込んだページ1つについて、Decisionモデルに1回だけ聞く。
- * Qiita・Zenn・arXiv・Speaker Deck・ドクセルは取得元だけで元記事と確定するので、言語だけを問う（ADR 0040）。
- *
- * 再試行はしない。失敗したらエージェントへ任せれば済み、待つ理由が無い。
- */
+/** 再試行はしない。失敗したらエージェントへ任せれば済み、待つ理由が無い。 */
 async function decidePage(env: Env, page: LoadedPage): Promise<PageDecision> {
   const alwaysArticle = ALWAYS_ARTICLE_SOURCES.has(page.source);
   const questions: Record<string, DecisionQuestion> = {
@@ -221,30 +204,15 @@ async function decidePage(env: Env, page: LoadedPage): Promise<PageDecision> {
     }),
   );
 
-  return {
-    kind: kind.choice,
-    language: language.choice,
-  };
+  return { kind: kind.choice, language: language.choice };
 }
 
-type TargetLinkOutcome =
-  | { status: 'single'; target: string }
-  | { status: 'multiple' }
-  | { status: 'none' }
-  | { status: 'unsure' };
-
-/**
- * 紹介ポスト中の各リンクについて「投稿が紹介している記事か」を1本ずつbooleanで問う（ADR 0040）。
- *
- * yesが1本で残りすべてが明確にnoのときだけ、その1本を採る。
- * yesが2本以上なら複数記事の紹介なのでエージェントへ渡して全部保存させる。
- * 1本でも迷いがあれば決めずにエージェントへ渡す。
- */
-async function decideTargetLinks(
+/** 複数紹介や参考リンクの混在を扱うため、リンクごとにbooleanで問う（ADR 0040）。 */
+async function decideTargetLink(
   env: Env,
   page: LoadedPage,
   links: string[],
-): Promise<TargetLinkOutcome> {
+): Promise<{ target: string } | { reason: string }> {
   const questions: Record<string, DecisionQuestion> = Object.fromEntries(
     links.map((url, index) => [linkKey(index), isTargetLinkQuestion(url)]),
   );
@@ -277,16 +245,15 @@ async function decideTargetLinks(
     }),
   );
 
-  if (yesLinks.length >= 2) return { status: 'multiple' };
-  if (hasUnsure) return { status: 'unsure' };
-  if (yesLinks.length === 1) return { status: 'single', target: yesLinks[0] as string };
-  return { status: 'none' };
+  if (yesLinks.length >= 2) return { reason: 'target_multiple' };
+  if (hasUnsure) return { reason: 'target_unsure' };
+  if (yesLinks.length === 1) return { target: yesLinks[0] as string };
+  return { reason: 'target_none' };
 }
 
 /**
- * 紹介元の投稿とリンク先の本文を並べ、「投稿の中身はこのリンク先記事についてか」を確かめる（ADR 0040）。
- * 参考リンクを拾い間違えたまま保存する事故を防ぐための2回目の確認。
- * リンク先自体のkind・言語とは別の呼び出しに分けて並列に問う（混ぜると投稿側へ引きずられるため）。
+ * リンク先が投稿の紹介対象と一致するかを確かめる（ADR 0040）。
+ * リンク先自体のkind判定とは別の呼び出しへ分ける（同じ入力へ混ぜるとkindが投稿側へ引きずられる）。
  */
 async function decideMatchesPost(
   env: Env,
@@ -353,15 +320,8 @@ function fallback(reason: string, url: string): undefined {
 }
 
 /**
- * URLだけが送られたターンを、モデルの往復なしで保存（または非保存の確定）まで進める（ADR 0039、ADR 0040）。
- *
- * 読み込み→判定→（紹介ポストならリンク先を特定して読み込み、投稿との一致を確認）→保存までをコードで回し、
- * 生成モデルを呼ぶのは最後の返信を書く1回だけになる。感想だけ・読み物でないと確信できた場合も
- * 保存せずに返信だけを書かせる。
- *
- * 判断に自信が無いとき、読めなかったとき、紹介先が複数または本文に無いとき、Decisionモデルが失敗したときは
- * 何も返さない。呼び出し側は今までどおりエージェントでターンを回す。ここで書いたものは会話に残らないので、
- * やり直しても履歴は壊れない（取得した本文はToolStateに残り、同じrefで引き直される）。
+ * URLだけのターンを、Decisionモデルで保存まで進めて生成モデルは返信の1回だけ呼ぶ（ADR 0039、0040）。
+ * 保存まで確定できなければ何も返さず、会話履歴を汚さずにエージェントへ任せる。
  */
 export async function runQuickClip(options: {
   env: Env;
@@ -382,22 +342,21 @@ export async function runQuickClip(options: {
     prepared.push(...toolStep('load_content', { url }, first));
 
     const decision = await decidePage(env, first);
-    let article: Loaded | undefined;
+    let article = first;
     let language = decision.language;
 
-    if (decision.kind === 'article') {
-      article = first;
-    } else if (decision.kind === 'introduction') {
+    if (decision.kind === 'introduction') {
       const links = linkCandidates(first.body, [url, first.url]);
       if (links.length === 0) return fallback('target_missing', url);
       if (links.length > MAX_TARGET_LINK_QUESTIONS) return fallback('too_many_links', url);
 
-      const linkOutcome = await decideTargetLinks(env, first, links);
-      if (linkOutcome.status !== 'single') return fallback(`target_${linkOutcome.status}`, url);
+      const picked = await decideTargetLink(env, first, links);
+      if ('reason' in picked) return fallback(picked.reason, url);
 
-      const second = await loadContentTool(env, ownerId, { url: linkOutcome.target });
+      const second = await loadContentTool(env, ownerId, { url: picked.target });
       if (!isLoaded(second)) return fallback('target_load_failed', url);
-      prepared.push(...toolStep('load_content', { url: linkOutcome.target }, second));
+      if (second.url === first.url) return fallback('target_same_url', url);
+      prepared.push(...toolStep('load_content', { url: picked.target }, second));
 
       const [again, matched] = await Promise.all([
         decidePage(env, second),
@@ -409,30 +368,26 @@ export async function runQuickClip(options: {
       if (again.kind !== 'article') return fallback('target_not_article', url);
       article = second;
       language = again.language;
-    } else if (decision.kind === 'comment_only' || decision.kind === 'not_article') {
-      // 感想だけ・読み物でないと確信できたときは保存せず、生成モデルに返信だけを書かせる。
-      article = undefined;
-    } else {
-      return fallback('kind_unsure', url);
+    } else if (decision.kind !== 'article') {
+      // 感想だけ・読み物でない場合もエージェントへ渡す（保存せずtoolChoice:noneで返すと検索等を呼ぼうとして落ちうる）。
+      return fallback(decision.kind ? `kind_${decision.kind}` : 'kind_unsure', url);
     }
 
-    if (article) {
-      // 訳すかどうかは言語で決まる（ADR 0027）。自信の無い言語では保存しない。
-      if (!language) return fallback('language_unsure', url);
+    // 訳すかどうかは言語で決まる（ADR 0027）。自信の無い言語では保存しない。
+    if (!language) return fallback('language_unsure', url);
 
-      const saveArgs = { loaded_ref: article.loaded_ref, body_language: language };
-      const result = await saveLoadedTool(env, ownerId, options.receivedAt, saveArgs);
-      prepared.push(...toolStep('save_loaded', saveArgs, result));
-      if (result.saved === true && 'path' in result) {
-        saved.push({ path: result.path, title: result.title });
-      }
+    const saveArgs = { loaded_ref: article.loaded_ref, body_language: language };
+    const result = await saveLoadedTool(env, ownerId, options.receivedAt, saveArgs);
+    prepared.push(...toolStep('save_loaded', saveArgs, result));
+    if (result.saved === true && 'path' in result) {
+      saved.push({ path: result.path, title: result.title });
     }
   } catch (error) {
     logFailure(error, 'decision', 'quick_clip', { url });
     return undefined;
   }
 
-  // 保存の失敗（savedがfalse）や非保存の確定もそのまま返信へ回す。伝え方はエージェントのときと同じ指示に従う。
+  // 保存の失敗（savedがfalse）もそのまま返信へ回す。伝え方はエージェントのときと同じ指示に従う。
   return replyToPreparedTurn({
     env,
     history: options.history,
