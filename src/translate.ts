@@ -142,7 +142,7 @@ async function translateChunk(
   let result;
   try {
     result = await generateText({
-      model: google(env.AI_MODEL),
+      model: google(env.TRANSLATION_MODEL),
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: chunk }],
       // 要約と違い、訳文に言い回しの揺れは要らない（ADR 0004の温度とは別の判断）。
