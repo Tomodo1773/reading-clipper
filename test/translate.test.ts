@@ -50,6 +50,7 @@ afterEach(() => vi.restoreAllMocks());
 
 interface Recorded {
   modelCalls: number;
+  modelUrls: string[];
   savedMarkdown: string;
   savedSha: string;
 }
@@ -64,6 +65,7 @@ function mockWorld(
 ): Recorded {
   const recorded: Recorded = {
     modelCalls: 0,
+    modelUrls: [],
     savedMarkdown: '',
     savedSha: '',
   };
@@ -76,6 +78,7 @@ function mockWorld(
     if (url.includes(':generateContent')) {
       const reply = modelReplies[recorded.modelCalls];
       recorded.modelCalls += 1;
+      recorded.modelUrls.push(url);
       if (!reply) throw new Error(`unexpected model call #${recorded.modelCalls}`);
       return reply;
     }
@@ -256,9 +259,13 @@ describe('translating a saved clip', () => {
     ]);
     const delivered = deliver({ version: 1, path: CLIP_PATH, sha: CLIP_SHA });
 
-    await handleTranslateMessage(delivered.message, translateEnv());
+    const env = translateEnv();
+    await handleTranslateMessage(delivered.message, env);
 
     expect(recorded.modelCalls).toBe(1);
+    // 翻訳は会話用のAI_MODELではなく、専用のTRANSLATION_MODELを呼ぶ（ADR 0041）。
+    expect(recorded.modelUrls[0]).toContain(`/models/${env.TRANSLATION_MODEL}:generateContent`);
+    expect(env.TRANSLATION_MODEL).not.toBe(env.AI_MODEL);
     // 読んだときのSHAで書き戻す。ファイル名も題名も変えない。
     expect(recorded.savedSha).toBe(CLIP_SHA);
     expect(recorded.savedMarkdown).toContain('title: "Deep Dive"');
