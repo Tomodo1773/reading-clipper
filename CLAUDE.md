@@ -10,7 +10,7 @@
 - このリポジトリは公開リポジトリです。シークレット、トークン、秘密鍵、実環境固有のドメイン・アカウントID・プロジェクトIDをコミットしないでください。
 - Cloudflare、GitHub、Slack、外部APIなどの実値は、環境変数またはGit管理外のローカル設定から渡します。
 - README.mdに記載された制約と、関連するADRを実装前に確認してください。
-- 依存関係の取得・更新は、Socket Firewall（`sfw`）経由で実行します。lockfileを管理し、CIではlockfileを変更しません。
+- 依存関係の取得・更新は、Socket Firewall（`sfw`）経由で実行します。例外は「共通ポリシーの例外」にある環境だけです。lockfileを管理し、CIではlockfileを変更しません。
 
 ## モジュール構成
 
@@ -100,6 +100,14 @@ AI GatewayだけはWranglerにコマンドが無いため、`scripts/setup-ai-ga
 Cloudflare Workers Builds内の依存取得にはSocket Firewallを使いません。ビルド環境に `sfw` が用意されておらず、導入するには生のpackage managerを使うことになり、かえってポリシーに反するためです。
 
 代わりにlockfileを必須とします。Workers Buildsにはinstall commandの入力欄が無いため、Build variable `SKIP_DEPENDENCY_INSTALL=1` で自動取得を止め、build commandを `pnpm install --frozen-lockfile` にしてlockfileの変更を拒否します。ローカルとGitHub ActionsのCIでは従来どおり `sfw` を経由します。
+
+Claude Codeのクラウドセッションでも、Socket Firewallを使いません。`sfw` は初回実行時に本体をGitHub Releasesから取得しますが、セッションのGitHubアクセスは対象リポジトリに限られ、403で失敗するためです。
+
+代わりに、許可する依存取得を `pnpm install --frozen-lockfile` だけに絞ります。セッション開始時に [`.claude/hooks/session-start.sh`](.claude/hooks/session-start.sh) が実行します。`node_modules` が無ければ、同じスクリプトを手で実行してください。
+
+- テスト、型検査、dry-runは、上の表から `sfw` を外して実行します（`pnpm test` など）。PRを出す前にクラウド上で通してください。
+- 依存の追加・更新はクラウドでは行いません。lockfileが変わる作業は、`sfw` が使えるローカルで行います。
+- この例外で失うのは、取得時のSocketによる検査です。lockfileのintegrity検証と、インストール時スクリプトの無効化（`pnpm-workspace.yaml`）は、クラウドでも効きます。
 
 ## 指示ファイルの同期
 
