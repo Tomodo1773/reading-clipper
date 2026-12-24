@@ -103,7 +103,7 @@ Cloudflare Workers Builds内の依存取得にはSocket Firewallを使いませ�
 
 Claude Codeのクラウドセッションでも、Socket Firewallを使いません。`sfw` は初回実行時に本体をGitHub Releasesから取得しますが、セッションのGitHubアクセスは対象リポジトリに限られ、403で失敗するためです。
 
-代わりに、許可する依存取得を `pnpm install --frozen-lockfile` だけに絞ります。セッション開始時に [`.claude/hooks/session-start.sh`](.claude/hooks/session-start.sh) が実行します。`node_modules` が無ければ、同じスクリプトを手で実行してください。
+代わりに、許可する依存取得を `pnpm install --frozen-lockfile` だけに絞ります。依存はクラウド環境のセットアップスクリプトが先に入れますが、その結果は数日キャッシュされ、今のlockfileより古いことがあります。環境によっては入っていないこともあるため、クラウドで作業を始めるときに、このコマンドを一度実行してください。差分が無ければすぐ終わります。
 
 - テスト、型検査、dry-runは、上の表から `sfw` を外して実行します（`pnpm test` など）。PRを出す前にクラウド上で通してください。
 - 依存の追加・更新はクラウドでは行いません。lockfileが変わる作業は、`sfw` が使えるローカルで行います。
