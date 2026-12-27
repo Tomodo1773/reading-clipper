@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parseSync } from 'oxc-parser';
 import { unstable_readConfig as readConfig } from 'wrangler';
 
@@ -65,6 +66,8 @@ for (const [config, entrypoint] of [
     assert(!edge.assets, `${config}: Static Assetsはctx.accessと両立しないためWebに置くこと`);
     checkImports(edge.main, ['@modelcontextprotocol/server', './tool-contract'], true);
   } else {
+    assert(edge.assets?.directory, 'WebのStatic Assetsが未設定');
+    assert.equal(resolve(edge.assets.directory), resolve('public'), 'Webの配信元はpublicにすること');
     checkImports(edge.main, [], true);
   }
 }

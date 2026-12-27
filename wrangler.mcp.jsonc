@@ -12,9 +12,9 @@
     {
       "binding": "CORE",
       "service": "reading-clipper",
-      "entrypoint": "CoreMcpEntrypoint",
-    },
-  ],
+      "entrypoint": "CoreMcpEntrypoint"
+    }
+  ]
   // Custom Domainは実環境固有なのでrepositoryへ書かず、deploy後に手動設定する（ADR 0021）。
   // Access関連値は実環境のapplicationへ紐づくため、Worker secretで設定する。
 }

@@ -84,6 +84,7 @@ async function clip(rt: Runtime) {
   });
   const signature = createHmac('sha256', signingSecret).update(`v0:${ts}:${event}`).digest('hex');
   // 同一イベントを再配送しても保存・モデル呼び出しは1度で、保存済みの返答だけ再投稿する。
+  let firstSha: string | undefined;
   for (const count of [1, 2]) {
     const response = await rt.bot.fetch('https://bot.example.com/slack/events', {
       method: 'POST',
@@ -102,6 +103,10 @@ async function clip(rt: Runtime) {
     assert.equal(rt.fakes.posts.at(-1)?.get('text'), reply);
     assert.equal(rt.fakes.generations, 1);
     assert.equal(rt.fakes.files.size, 1);
+    const sha = rt.fakes.files.values().next().value?.sha;
+    assert(sha);
+    if (count === 1) firstSha = sha;
+    else assert.equal(sha, firstSha, '再配送で保存済みファイルが上書きされた');
     assert((await list(rt)).includes(title));
   }
 }

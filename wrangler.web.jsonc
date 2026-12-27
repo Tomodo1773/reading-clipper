@@ -12,16 +12,16 @@
   // faviconとPWA用画像。hostnameのAccess検証後、Workers Static Assetsが直接配る（ADR 0035）。
   // Workerを起動せずに配るため、アプリ側の判定はこれらに掛からない。
   "assets": {
-    "directory": "./public",
+    "directory": "./public"
   },
   // 一覧・本文・片付けの3つだけを持つCore側の窓口（ADR 0036）。
   "services": [
     {
       "binding": "CORE",
       "service": "reading-clipper",
-      "entrypoint": "CoreWebEntrypoint",
-    },
-  ],
+      "entrypoint": "CoreWebEntrypoint"
+    }
+  ]
   // Custom DomainとAccess application / policyは実環境固有なのでrepositoryへ書かず、
   // deploy後に手動設定する（ADR 0021、ADR 0036）。
 }

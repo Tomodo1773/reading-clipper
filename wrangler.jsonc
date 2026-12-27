@@ -15,7 +15,7 @@
 
   // Bot/Core Worker。Slack受付、Queue consumer、cron、AIとtool実処理を持つ（ADR 0021）。
   "observability": {
-    "enabled": true,
+    "enabled": true
   },
 
   // スレッド1本ぶんの会話を、モデルへ渡す形のまま追記で持つ（ADR 0007）。
@@ -24,36 +24,36 @@
     "bindings": [
       {
         "name": "THREAD",
-        "class_name": "ThreadAgent",
+        "class_name": "ThreadAgent"
       },
       {
         "name": "TOOL_STATE",
-        "class_name": "ToolState",
-      },
-    ],
+        "class_name": "ToolState"
+      }
+    ]
   },
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["ThreadAgent"],
+      "new_sqlite_classes": ["ThreadAgent"]
     },
     {
       "tag": "v2",
-      "new_sqlite_classes": ["ToolState"],
-    },
+      "new_sqlite_classes": ["ToolState"]
+    }
   ],
 
   "queues": {
     "producers": [
       {
         "queue": "reading-clipper-clips",
-        "binding": "CLIP_QUEUE",
+        "binding": "CLIP_QUEUE"
       },
       // 保存の後で走る翻訳（ADR 0027）。クリップの応答時間から切り離すためだけに在る。
       {
         "queue": "reading-clipper-translations",
-        "binding": "TRANSLATE_QUEUE",
-      },
+        "binding": "TRANSLATE_QUEUE"
+      }
     ],
     "consumers": [
       {
@@ -65,7 +65,7 @@
         // 消費を1件ずつに直列化して、その交錯を起こさせない（ADR 0008）。
         "max_concurrency": 1,
         "max_retries": 3,
-        "dead_letter_queue": "reading-clipper-clips-dlq",
+        "dead_letter_queue": "reading-clipper-clips-dlq"
       },
       {
         "queue": "reading-clipper-translations",
@@ -73,11 +73,11 @@
         // 会話の直列化とは別の理由で1件ずつにする。同じrepositoryへの書き込みと
         // 新着一覧の作り直しが重なると、409の取り合いを自分で増やすことになる。
         "max_concurrency": 1,
-        "max_retries": 3,
+        "max_retries": 3
         // dead letter queueは持たない。訳せなかったクリップは元の言語のまま残るので、
         // 拾い直す先を作らず捨てる（ADR 0027）。
-      },
-    ],
+      }
+    ]
   },
 
   // 読書状態（ADR 0010）。GitHubに対する注釈レイヤーで、母集団の正本ではない。
@@ -87,8 +87,8 @@
     {
       "binding": "CLIPS",
       "database_name": "reading-clipper-clips-db",
-      "database_id": "cc54ac27-e6f9-404c-ad5b-0dd071f12568",
-    },
+      "database_id": "cc54ac27-e6f9-404c-ad5b-0dd071f12568"
+    }
   ],
 
   // 週次ダイジェスト。cronトリガーはUTC指定で、これがJST日曜9時にあたる。
@@ -96,7 +96,7 @@
   // `deploy --dry-run` は通り、`deploy` がAPIに弾かれて初めて分かる
   // （コードだけ上がってスケジュールが登録されない部分適用になる）。
   "triggers": {
-    "crons": ["0 0 * * SUN"],
+    "crons": ["0 0 * * SUN"]
   },
 
   // 環境固有値（account ID、gateway URL、各種トークン）はここに書かない。
@@ -115,6 +115,6 @@
     "TRANSLATION_MODEL": "gemini-helium",
     // URLだけが送られたとき、保存する記事をどれにするかを決めるモデル（ADR 0039、0040、0041）。
     // Decisions APIは`/v1beta/decisions`で、AI_MODELと同じAI Gatewayの経路を通る。
-    "DECISION_MODEL": "gemini-decision-2",
-  },
+    "DECISION_MODEL": "gemini-decision-2"
+  }
 }
