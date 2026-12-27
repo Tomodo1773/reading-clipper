@@ -96,11 +96,31 @@ pnpm dev
 
 ### 検証
 
+本番の認証情報は不要。依存取得後、ブラウザは初回とPlaywrightの更新時にインストールする。
+
 ```powershell
-sfw pnpm test
-sfw pnpm typecheck
-sfw pnpm dry-run
+sfw pnpm exec playwright install chromium --only-shell
+sfw pnpm check     # 型・整形・Lint・設計制約
+sfw pnpm verify    # check、カバレッジ、dry-run、結合、ブラウザ
 ```
+
+一覧を手で確認するときは `pnpm dev:local` を起動して [ローカルの一覧](http://127.0.0.1:8788/clips)
+を開く。別のターミナルで `sfw pnpm reset:local` を実行すると空になり、`sfw pnpm seed` で
+サンプル1件に戻る。E2Eは同じポートを使うので、手動確認用のサーバーを先に止める。
+
+| 個別の検証 | コマンド |
+| --- | --- |
+| 整形を適用 | `sfw pnpm format` |
+| Workerテスト、カバレッジ付き | `sfw pnpm test`、`sfw pnpm test:coverage` |
+| 3 Workerのビルド確認 | `sfw pnpm dry-run` |
+| 一時環境での結合検証 | `sfw pnpm test:integration` |
+| 保存・週次処理・MCPを個別に再現 | `sfw pnpm scenario:clip`、`sfw pnpm scenario:digest`、`sfw pnpm scenario:mcp` |
+| ChromiumでPC幅・モバイル幅を検証 | `sfw pnpm test:e2e` |
+| 純粋関数を意図的に壊してテストの検出力を確認 | `sfw pnpm test:mutation` |
+
+PRでは上記の検証とactionlintを実行し、変異検査は週次・手動実行時に追加する。
+カバレッジは `coverage/`、画面と失敗時のトレースは `test-results/` に出力し、CIでは7日間保存する。
+実サービスとローカルの違いは[ADR 0042](docs/adr/0042-offline-verification.md)を参照。
 
 ## 制約
 

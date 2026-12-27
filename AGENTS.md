@@ -47,6 +47,10 @@ package managerはpnpmで、versionは `package.json` の `packageManager` で�
 | 目的 | コマンド |
 |---|---|
 | 依存の取得 | `sfw pnpm install` |
+| 型・整形・Lint・設計制約 | `sfw pnpm check`（整形は `sfw pnpm format`） |
+| PR前の一括検証 | `sfw pnpm verify`（初回は `sfw pnpm exec playwright install chromium --only-shell`） |
+| 外部サービスなしで一覧を確認 | `pnpm dev:local`（127.0.0.1:8788/clips。E2Eと同時起動しない） |
+| 結合テスト・ブラウザ・変異検査 | `sfw pnpm test:integration` / `sfw pnpm test:e2e` / `sfw pnpm test:mutation` |
 | テスト | `sfw pnpm test` |
 | 型検査 | `sfw pnpm typecheck` |
 | Worker設定の検証 | `sfw pnpm dry-run`（Bot/Core、MCP Edge、Webの3つ） |
@@ -56,6 +60,8 @@ package managerはpnpmで、versionは `package.json` の `packageManager` で�
 | D1のバックフィル | 手順は [`scripts/backfill-clips.ts`](scripts/backfill-clips.ts) の冒頭コメント。GitHubからD1を作り直します |
 
 `pnpm dev` はローカルのsecretを `.dev.vars` から読みます（gitignore済み）。必要なキーは [`src/types.ts`](src/types.ts) の `Env` です。
+
+ローカルの結合検証は `scripts/local/` が担当します（ADR 0042）。外部応答の追加はFake側で行い、本番Workerにテスト専用の分岐を作りません。Workerの接続やイベント処理を変更したら、入口から副作用までを通すシナリオも確認します。
 
 D1のスキーマは `wrangler deploy` では適用されません。`schema.sql` を変更したら `--remote` と `--local` の両方へ手で流してください。`pnpm test` は `schema.sql` をそのまま読んでテーブルを作るため、事前準備は要りません。
 
