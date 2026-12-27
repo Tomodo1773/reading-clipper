@@ -133,7 +133,8 @@ h2 { font-size:1rem; font-weight:600; color:var(--muted); margin:28px 0 4px; }
 /* 記事の画像・コード・表は、このページの幅を知らないまま入ってくる。 */
 .body img { max-width:100%; height:auto; }
 .body pre, .body table { display:block; overflow-x:auto; }
-a { color:var(--link); text-decoration:none; }
+a { color:var(--link); text-underline-offset:.15em; }
+.title a { text-decoration:none; }
 a:hover { text-decoration:underline; }
 @media (max-width:480px) { .clip img { width:88px; height:50px; } }
 `;
