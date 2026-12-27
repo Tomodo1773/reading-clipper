@@ -5,7 +5,7 @@ import {
   resetGitHubTokenCache,
   searchGitHubCode,
 } from '../src/github';
-import { generateGitHubAppKeyPair, jsonResponse, makeEnv } from './helpers';
+import { requestUrl,  generateGitHubAppKeyPair, jsonResponse, makeEnv } from './helpers';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -53,15 +53,15 @@ describe('GitHub Code Search', () => {
   it('uses an installation token and keeps only clips from the configured repository', async () => {
     const { privateKeyPem } = await generateGitHubAppKeyPair();
     let searched: URL | undefined;
+    let searchHeaders: Headers | undefined;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = new URL(String(input));
+      const url = new URL(requestUrl(input));
       if (url.pathname.includes('/app/installations/')) {
         return jsonResponse({ token: 'installation-token', expires_at: '2099-01-01T00:00:00Z' }, 201);
       }
       if (url.pathname === '/search/code') {
         searched = url;
-        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer installation-token');
-        expect(new Headers(init?.headers).get('accept')).toBe('application/vnd.github.text-match+json');
+        searchHeaders = new Headers(init?.headers);
         return jsonResponse({
           total_count: 3,
           incomplete_results: false,
@@ -89,7 +89,7 @@ describe('GitHub Code Search', () => {
           ],
         });
       }
-      throw new Error(`unexpected request: ${url}`);
+      throw new Error(`unexpected request: ${url.href}`);
     });
 
     const matches = await searchGitHubCode(
@@ -97,6 +97,8 @@ describe('GitHub Code Search', () => {
       'オントロジー',
     );
 
+    expect(searchHeaders?.get('authorization')).toBe('Bearer installation-token');
+    expect(searchHeaders?.get('accept')).toBe('application/vnd.github.text-match+json');
     expect(searched?.searchParams.get('q')).toBe(
       'オントロジー in:file,path repo:example/clips path:clips/ extension:md',
     );
@@ -114,7 +116,7 @@ describe('GitHub Code Search', () => {
   it('does not turn incomplete search results into a false not-found', async () => {
     const { privateKeyPem } = await generateGitHubAppKeyPair();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = new URL(String(input));
+      const url = new URL(requestUrl(input));
       return url.pathname.includes('/app/installations/')
         ? jsonResponse({ token: 'installation-token', expires_at: '2099-01-01T00:00:00Z' }, 201)
         : jsonResponse({ total_count: 1, incomplete_results: true, items: [] });
@@ -130,7 +132,7 @@ describe('GitHub clip tree', () => {
   function mockTree(payload: unknown, privateKeyPem: string) {
     const requested: { url?: URL } = {};
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = new URL(String(input));
+      const url = new URL(requestUrl(input));
       if (url.pathname.includes('/app/installations/')) {
         return jsonResponse({ token: 'installation-token', expires_at: '2099-01-01T00:00:00Z' }, 201);
       }
@@ -138,7 +140,7 @@ describe('GitHub clip tree', () => {
         requested.url = url;
         return jsonResponse(payload);
       }
-      throw new Error(`unexpected request: ${url}`);
+      throw new Error(`unexpected request: ${url.href}`);
     });
     return { requested, env: makeEnv({ GITHUB_APP_PRIVATE_KEY: privateKeyPem }) };
   }

@@ -1,12 +1,13 @@
-import { env as testEnv } from 'cloudflare:test';
+import { createScheduledController, env as testEnv } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DigestClip } from '../src/clips';
 import { digestBlocks, runWeeklyDigest } from '../src/digest';
 import { keepAliveClips } from '../src/dismiss';
 import { resetGitHubTokenCache } from '../src/github';
+import worker from '../src/index';
 import type { ThreadAgent } from '../src/thread';
 import type { Env } from '../src/types';
-import { generatePrivateKeyPem, jsonResponse, makeEnv, readSlackCall, resetClips } from './helpers';
+import { requestUrl,  generatePrivateKeyPem, jsonResponse, makeEnv, readSlackCall, resetClips } from './helpers';
 
 interface Stub {
   namespace: DurableObjectNamespace<ThreadAgent>;
@@ -59,7 +60,7 @@ function imageResponse(contentType = 'image/png'): Response {
 function mockSlack(github: GitHubState = {}): SlackCalls {
   const calls: SlackCalls = { bodies: {}, imageRequests: [], contentRequests: [] };
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const url = String(input);
+    const url = requestUrl(input);
     // ダイジェストは投稿前に、出す候補がGitHubに残っているかを引く（ADR 0018）。
     if (url.includes('/app/installations/')) {
       return jsonResponse({ token: 'installation-token', expires_at: '2099-01-01T00:00:00Z' });
@@ -142,7 +143,8 @@ function digestClip(overrides: Partial<DigestClip> & { path: string }): DigestCl
 function groupsOf(blocks: unknown[]): Record<string, Record<string, unknown>[]> {
   const groups: Record<string, Record<string, unknown>[]> = {};
   for (const block of blocks as Record<string, unknown>[]) {
-    const id = String(block.block_id ?? '').match(/^(clip-\d+)/)?.[1];
+    if (typeof block.block_id !== 'string') continue;
+    const id = block.block_id.match(/^(clip-\d+)/)?.[1];
     if (!id) continue;
     (groups[id] ??= []).push(block);
   }
@@ -164,6 +166,20 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('weekly digest', () => {
+  it('publishes pending clips through the scheduled Worker entrypoint', async () => {
+    await seed([{ path: 'clips/scheduled.md', title: 'Cron fixture' }]);
+    const slack = mockSlack();
+    await worker.scheduled(
+      createScheduledController({ cron: '0 0 * * SUN' }),
+      digestEnv({ THREAD: threadStub().namespace }),
+    );
+    expect(slack.bodies['chat.postMessage']).toMatchObject({
+      channel: 'D123',
+      text: '片付いていないクリップが1件',
+    });
+    expect(JSON.stringify(slack.bodies['chat.postMessage'])).toContain('Cron fixture');
+  });
+
   it('posts one message to the DM and leaves the list in the thread', async () => {
     await seed([
       { path: 'clips/バックフィルの記事.md' },
@@ -277,10 +293,10 @@ describe('weekly digest', () => {
 
     const posted = slack.bodies['chat.postMessage'] as { blocks: unknown[] };
     const groups = groupsOf(posted.blocks);
-    expect((groups['clip-0']?.[0] as { accessory?: unknown }).accessory).toBeDefined();
+    expect(groups['clip-0']?.[0]).toHaveProperty('accessory');
     // 404も、200だが画像でないものも捨てる。
-    expect((groups['clip-1']?.[0] as { accessory?: unknown }).accessory).toBeUndefined();
-    expect((groups['clip-2']?.[0] as { accessory?: unknown }).accessory).toBeUndefined();
+    expect(groups['clip-1']?.[0]).not.toHaveProperty('accessory');
+    expect(groups['clip-2']?.[0]).not.toHaveProperty('accessory');
     // 3件とも行そのものは残り、投稿も提示済みの印も通常どおり行われる。
     expect(Object.keys(groups)).toHaveLength(3);
   });
@@ -294,7 +310,7 @@ describe('weekly digest', () => {
     await runWeeklyDigest(digestEnv({ THREAD: threadStub().namespace }));
 
     const posted = slack.bodies['chat.postMessage'] as { blocks: unknown[] };
-    expect((groupsOf(posted.blocks)['clip-0']?.[0] as { accessory?: unknown }).accessory).toBeUndefined();
+    expect(groupsOf(posted.blocks)['clip-0']?.[0]).not.toHaveProperty('accessory');
     // 長すぎると分かっている時点で捨てるので、取得も試みない。
     expect(slack.imageRequests).toEqual([]);
   });
@@ -303,7 +319,7 @@ describe('weekly digest', () => {
     await seed([{ path: 'clips/記事.md' }]);
     // cronは再試行されないので、先に印を打つと一度も出ないまま順番の後ろへ回る。
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
+      const url = requestUrl(input);
       // 実在確認はここでは主題ではないので、素直に「残っている」を返す。
       // ここで失敗させると実在確認のフォールバックまで混ざり、このテストが通る理由が濁る。
       if (url.includes('/app/installations/')) {
@@ -398,7 +414,7 @@ describe('weekly digest', () => {
 
 describe('keepAliveClips', () => {
   it('keeps only the rows that are still waiting', () => {
-    const blocks = digestBlocks(makeEnv(), [
+    const blocks = digestBlocks([
       digestClip({ path: 'clips/a.md', url: 'https://example.com/a' }),
       digestClip({ path: 'clips/b.md', url: 'https://example.com/b' }),
     ]);
@@ -412,7 +428,7 @@ describe('keepAliveClips', () => {
   });
 
   it('leaves the heading when the last row goes', () => {
-    const blocks = digestBlocks(makeEnv(), [digestClip({ path: 'clips/a.md' })]);
+    const blocks = digestBlocks([digestClip({ path: 'clips/a.md' })]);
 
     const remaining = keepAliveClips(blocks, new Set());
 
@@ -422,7 +438,7 @@ describe('keepAliveClips', () => {
 
 describe('digestBlocks', () => {
   it('escapes a pipe in the article URL so the link does not break', () => {
-    const blocks = digestBlocks(makeEnv(), [
+    const blocks = digestBlocks([
       digestClip({ path: 'clips/記事.md', url: 'https://example.com/a?x=b|c' }),
     ]);
 
@@ -430,7 +446,7 @@ describe('digestBlocks', () => {
   });
 
   it('keeps the title on the source and adds a GitHub copy link', () => {
-    const blocks = digestBlocks(makeEnv(), [
+    const blocks = digestBlocks([
       digestClip({
         path: 'clips/Worker 設計.md',
         url: 'https://example.com/article',
@@ -446,7 +462,7 @@ describe('digestBlocks', () => {
   });
 
   it('does not duplicate the GitHub link when there is no source URL', () => {
-    const blocks = digestBlocks(makeEnv(), [
+    const blocks = digestBlocks([
       digestClip({
         path: 'clips/記事.md',
         url: null,

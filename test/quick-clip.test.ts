@@ -4,7 +4,7 @@ import { resetGitHubTokenCache } from '../src/github';
 import { linkCandidates, runQuickClip, soleUrl } from '../src/quick-clip';
 import type { TranslateJob } from '../src/types';
 import { base64ToUtf8 } from '../src/utils';
-import {
+import { requestUrl, requestBody, 
   generatePrivateKeyPem,
   htmlResponse,
   jsonResponse,
@@ -89,10 +89,10 @@ function mockWorld(options: {
   let decisionCall = 0;
   let modelCall = 0;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = String(input);
+    const url = requestUrl(input);
     const method = init?.method ?? 'GET';
     if (url.endsWith('/decisions')) {
-      const body = JSON.parse(String(init?.body)) as {
+      const body = JSON.parse(requestBody(init)) as {
         input: unknown;
         questions: Record<string, DecisionQuestionBody>;
       };
@@ -106,7 +106,7 @@ function mockWorld(options: {
       return next instanceof Response ? next : decisionReply(body.questions, next);
     }
     if (url.includes(':generateContent')) {
-      recorded.modelBodies.push(JSON.parse(String(init?.body)));
+      recorded.modelBodies.push(JSON.parse(requestBody(init)));
       const reply = (options.model ?? [modelResponse([{ text: '置いておいたわ。' }])])[modelCall];
       modelCall += 1;
       if (!reply) throw new Error(`unexpected model call #${modelCall}`);
@@ -121,7 +121,7 @@ function mockWorld(options: {
       return htmlResponse(`<title>${options.webPages[url].title}</title>`);
     }
     if (url === 'https://api.firecrawl.dev/v2/scrape' && method === 'POST') {
-      const targetUrl = String(JSON.parse(String(init?.body)).url);
+      const targetUrl = String(JSON.parse(requestBody(init)).url);
       const page = options.webPages?.[targetUrl];
       if (!page) return jsonResponse({ success: false }, 404);
       return jsonResponse({
@@ -141,7 +141,7 @@ function mockWorld(options: {
     }
     if (url.includes('/repos/example/clips/contents/') && method === 'PUT') {
       recorded.savedPaths.push(decodeURIComponent(url.split('/contents/')[1] ?? ''));
-      recorded.savedMarkdown = base64ToUtf8(JSON.parse(String(init?.body)).content);
+      recorded.savedMarkdown = base64ToUtf8(JSON.parse(requestBody(init)).content);
       return jsonResponse(
         { content: { sha: 'new-sha', html_url: 'https://github.com/example/clips/blob/main/clip.md' } },
         201,

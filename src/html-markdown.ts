@@ -28,8 +28,8 @@ export interface HtmlElement {
  * `codeBlock`のように引数だけで決まる組み立ては、下の平の関数として公開する。
  */
 export interface RenderContext {
-  renderInline(nodes: HtmlNode[]): string;
-  renderBlocks(nodes: HtmlNode[]): string;
+  renderInline: (nodes: HtmlNode[]) => string;
+  renderBlocks: (nodes: HtmlNode[]) => string;
 }
 
 export type RenderRule = (element: HtmlElement, context: RenderContext) => string | undefined;

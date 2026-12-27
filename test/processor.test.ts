@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handleQueueMessage } from '../src/processor';
 import type { ThreadAgent } from '../src/thread';
 import type { ChatJob, SavedClip } from '../src/types';
-import { jsonResponse, makeEnv, modelResponse, readSlackCall } from './helpers';
+import { requestUrl,  jsonResponse, makeEnv, modelResponse, readSlackCall } from './helpers';
 
 const job: ChatJob = {
   version: 2,
@@ -38,7 +38,7 @@ function mockSlackPosts(routes: (input: RequestInfo | URL) => Response | undefin
     }
     const routed = routes(input);
     if (routed) return routed;
-    throw new Error(`unexpected request: ${String(input)}`);
+    throw new Error(`unexpected request: ${requestUrl(input)}`);
   });
   return posts;
 }
@@ -78,8 +78,8 @@ function threadStub(
 }
 
 function queueMessage(overrides: Partial<{ body: ChatJob; attempts: number }> = {}) {
-  const ack = vi.fn();
-  const retry = vi.fn();
+  const ack = vi.fn<Message<ChatJob>['ack']>();
+  const retry = vi.fn<Message<ChatJob>['retry']>();
   return {
     ack,
     retry,
@@ -108,7 +108,7 @@ describe('queue handler', () => {
 
   it('runs the turn against the thread keyed by channel and thread_ts', async () => {
     const posts = mockSlackPosts((input) =>
-      String(input).includes(':generateContent')
+      requestUrl(input).includes(':generateContent')
         ? modelResponse([{ text: 'こんばんは。今日は何を読むの？' }])
         : undefined,
     );

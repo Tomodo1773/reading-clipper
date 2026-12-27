@@ -6,7 +6,7 @@ import worker from '../src/index';
 import { handleTranslateMessage, queueTranslation, splitForTranslation } from '../src/translate';
 import type { Env, TranslateJob } from '../src/types';
 import { base64ToUtf8, utf8ToBase64 } from '../src/utils';
-import {
+import { requestUrl, requestBody, 
   generatePrivateKeyPem,
   jsonResponse,
   makeEnv,
@@ -70,7 +70,7 @@ function mockWorld(
     savedSha: '',
   };
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = String(input);
+    const url = requestUrl(input);
     const method = init?.method ?? 'GET';
     if (url.includes('/app/installations/') && method === 'POST') {
       return jsonResponse({ token: 'installation-token', expires_at: '2099-01-01T00:00:00Z' });
@@ -95,7 +95,7 @@ function mockWorld(
       return jsonResponse({ message: 'Not Found' }, 404);
     }
     if (url.includes('/contents/') && method === 'PUT') {
-      const body = JSON.parse(String(init?.body));
+      const body = JSON.parse(requestBody(init));
       recorded.savedMarkdown = base64ToUtf8(body.content);
       recorded.savedSha = body.sha ?? '';
       return jsonResponse(

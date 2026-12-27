@@ -12,7 +12,8 @@ function expiresAt(at: string): string {
 export class ThreadAgent extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    ctx.blockConcurrencyWhile(async () => {
+    // 初期化の完了待ちと失敗時の再起動はDurable Objectのランタイムが担う。
+    void ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS turns (
            seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -111,7 +112,7 @@ export class ThreadAgent extends DurableObject<Env> {
     await this.scheduleNextAlarm();
   }
 
-  async alarm(): Promise<void> {
+  override async alarm(): Promise<void> {
     await this.deleteExpiredAndSchedule();
   }
 

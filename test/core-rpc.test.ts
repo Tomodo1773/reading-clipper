@@ -4,7 +4,7 @@ import { recordClip, setClipDismissed } from '../src/clips';
 import { resetGitHubTokenCache } from '../src/github';
 import { utf8ToBase64 } from '../src/utils';
 import type { Env } from '../src/types';
-import { generatePrivateKeyPem, jsonResponse, makeEnv, resetClips } from './helpers';
+import { requestUrl,  generatePrivateKeyPem, jsonResponse, makeEnv, resetClips } from './helpers';
 
 let privateKeyPem: string;
 
@@ -45,7 +45,7 @@ describe('Core MCP RPC', () => {
       'Service Bindingのrequestをまたいで読む。',
     ].join('\n');
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input);
+      const url = requestUrl(input);
       const method = init?.method ?? 'GET';
       if (url.includes('/app/installations/') && method === 'POST') {
         return jsonResponse({ token: 'token', expires_at: '2099-01-01T00:00:00Z' });
@@ -160,7 +160,7 @@ describe('Core Web RPC', () => {
 describe('list_clips', () => {
   function mockTree(fileNames: string[], options: { fail?: boolean; failD1?: boolean } = {}) {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = new URL(String(input));
+      const url = new URL(requestUrl(input));
       if (url.pathname.includes('/app/installations/')) {
         return jsonResponse({ token: 'installation-token', expires_at: '2099-01-01T00:00:00Z' }, 201);
       }
@@ -171,7 +171,7 @@ describe('list_clips', () => {
           tree: fileNames.map((path) => ({ path, type: 'blob', sha: path })),
         });
       }
-      throw new Error(`unexpected request: ${url}`);
+      throw new Error(`unexpected request: ${url.href}`);
     });
     const brokenClips = {
       prepare() {
@@ -367,7 +367,7 @@ translated_at: "2026-09-01T00:00:00.000Z"
 
 日本語へ置き換えた本文。`;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
+      const url = requestUrl(input);
       if (url.includes('/app/installations/')) {
         return jsonResponse({ token: 'token', expires_at: '2099-01-01T00:00:00Z' });
       }
@@ -396,7 +396,7 @@ translated_at: "2026-09-01T00:00:00.000Z"
 
   it('returns nothing for a clip GitHub does not have', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
+      const url = requestUrl(input);
       if (url.includes('/app/installations/')) {
         return jsonResponse({ token: 'token', expires_at: '2099-01-01T00:00:00Z' });
       }

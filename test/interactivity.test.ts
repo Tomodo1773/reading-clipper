@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { digestBlocks } from '../src/digest';
 import { clipReplyBlocks } from '../src/dismiss';
 import worker from '../src/index';
-import {
+import { requestUrl, 
   jsonResponse,
   makeEnv,
   readSlackCall,
@@ -27,12 +27,12 @@ describe('エージェント返信のblocks', () => {
     const block = clipReplyBlocks(reply, [])[0];
 
     expect(block).toEqual({ type: 'markdown', text: `${'あ'.repeat(11_998)}😀…` });
-    expect([...(block?.type === 'markdown' ? block.text : '')]).toHaveLength(12_000);
+    expect(Array.from(block?.type === 'markdown' ? block.text : '')).toHaveLength(12_000);
   });
 });
 
 /** 投稿されたダイジェストのblocks。押した時点のSlackのpayloadに丸ごと入ってくる。 */
-const POSTED_BLOCKS = digestBlocks(makeEnv(), [
+const POSTED_BLOCKS = digestBlocks([
   {
     path: CLIP_PATH,
     url: 'https://qiita.com/a/items/1',
@@ -74,7 +74,7 @@ function mockSlack(): PostedUpdate[] {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const call = await readSlackCall(input);
     if (call?.method === 'auth.test') return slackAuthTestResponse();
-    if (call?.method !== 'chat.update') throw new Error(`unexpected request: ${String(input)}`);
+    if (call?.method !== 'chat.update') throw new Error(`unexpected request: ${requestUrl(input)}`);
     updates.push({
       channel: String(call.params.channel),
       ts: String(call.params.ts),

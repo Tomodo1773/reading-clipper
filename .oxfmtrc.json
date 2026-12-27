@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 110,
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "embeddedLanguageFormatting": "off",
+  "ignorePatterns": [
+    "**/*.md",
+    "docs/**",
+    ".codex-*/**",
+    "worker-configuration.d.ts",
+    "pnpm-lock.yaml"
+  ]
+}

@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { CoreWebEntrypoint } from '../src/core-rpc';
 import web, { type WebEnv } from '../src/web';
 
 const HOST = 'clips.example.com';
 
 function webEnv() {
-  const clipPage = vi.fn(async () => '<!doctype html>\n<html lang="ja"><body>Clips</body></html>');
-  const clipReadPage = vi.fn(async (path: string) =>
+  const clipPage = vi.fn<CoreWebEntrypoint['clipPage']>(async () => '<!doctype html>\n<html lang="ja"><body>Clips</body></html>');
+  const clipReadPage = vi.fn<CoreWebEntrypoint['clipReadPage']>(async (path) =>
     path === 'clips/a.md' ? '<html lang="ja"><body>保存した本文</body></html>' : undefined,
   );
-  const dismissClip = vi.fn(async (path: string) =>
+  const dismissClip = vi.fn<CoreWebEntrypoint['dismissClip']>(async (path) =>
     path === 'clips/a.md'
       ? { updated: true as const, path, dismissed: true }
       : { updated: false as const, unknown_path: path },
@@ -26,7 +27,7 @@ function pageRequest(path = '/clips'): Request {
   return new Request(`https://${HOST}${path}`, { headers: { host: HOST } });
 }
 
-function dismissRequest(path = 'clips/a.md', headers: HeadersInit = { origin: `https://${HOST}` }) {
+function dismissRequest(path = 'clips/a.md', headers: Record<string, string> = { origin: `https://${HOST}` }) {
   return new Request(`https://${HOST}/clips/dismiss`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', host: HOST, ...headers },

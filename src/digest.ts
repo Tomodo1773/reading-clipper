@@ -77,7 +77,7 @@ function headBlocks(count: number): AnyMessageBlock[] {
  * `block_id`は組を識別するためだけに使う。パスをそのまま入れない。
  * ファイル名が記事タイトルそのままなので、`block_id`の255文字上限を超えうる。
  */
-function clipBlocks(env: Env, clip: DigestClip, index: number): AnyMessageBlock[] {
+function clipBlocks(clip: DigestClip, index: number): AnyMessageBlock[] {
   const id = clipBlockId(index);
   const title = clipTitle(clip);
   const href = clipHref(clip);
@@ -114,10 +114,10 @@ function clipBlocks(env: Env, clip: DigestClip, index: number): AnyMessageBlock[
   ];
 }
 
-export function digestBlocks(env: Env, clips: DigestClip[]): AnyMessageBlock[] {
+export function digestBlocks(clips: DigestClip[]): AnyMessageBlock[] {
   return [
     ...headBlocks(clips.length),
-    ...clips.flatMap((clip, index) => clipBlocks(env, clip, index)),
+    ...clips.flatMap(clipBlocks),
   ];
 }
 
@@ -231,7 +231,7 @@ export async function runWeeklyDigest(env: Env, now = new Date()): Promise<void>
   const { ts } = await slack.chat.postMessage({
     channel,
     text: digestText(shown.length),
-    blocks: digestBlocks(env, shown),
+    blocks: digestBlocks(shown),
     unfurl_links: false,
     unfurl_media: false,
   });

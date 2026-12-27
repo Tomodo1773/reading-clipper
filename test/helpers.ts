@@ -55,6 +55,16 @@ export function makeEnv(overrides: Partial<Env> = {}): Env {
   };
 }
 
+export function requestUrl(input: RequestInfo | URL | undefined): string {
+  if (input === undefined) throw new Error('expected a fetch call');
+  return input instanceof Request ? input.url : String(input);
+}
+
+export function requestBody(init?: RequestInit): string {
+  if (typeof init?.body !== 'string') throw new Error('expected a string request body');
+  return init.body;
+}
+
 export function jsonResponse(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {
     status,

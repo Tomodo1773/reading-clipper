@@ -7,7 +7,7 @@ import { ClipError } from '../src/errors';
 import { resetGitHubTokenCache } from '../src/github';
 import type { TranslateJob } from '../src/types';
 import { base64ToUtf8, utf8ToBase64 } from '../src/utils';
-import {
+import { requestUrl, requestBody, 
   generatePrivateKeyPem,
   htmlResponse,
   jsonResponse,
@@ -18,7 +18,6 @@ import {
 
 const RECEIVED_AT = '2026-08-15T00:00:00.000Z';
 const LOADED_REF_1 = '00000000-0000-4000-8000-000000000001';
-const LOADED_REF_2 = '00000000-0000-4000-8000-000000000002';
 const CLIP_REF_1 = '00000000-0000-4000-8000-000000000001';
 const ARTICLE = '---\ntitle: Worker設計\nauthor: alice\n---\n## 概要\n\nQueueで重い処理を分離する。';
 
@@ -72,7 +71,7 @@ function mockWorld(
   };
   let modelCall = 0;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = String(input);
+    const url = requestUrl(input);
     const method = init?.method ?? 'GET';
     const extra = extraRoutes(url, method);
     if (extra) return extra;
@@ -86,7 +85,7 @@ function mockWorld(
       return new Response(ARTICLE, { status: 200 });
     }
     if (url.includes(':generateContent')) {
-      recorded.modelBodies.push(JSON.parse(String(init?.body)));
+      recorded.modelBodies.push(JSON.parse(requestBody(init)));
       const reply = modelReplies[modelCall];
       modelCall += 1;
       if (!reply) throw new Error(`unexpected model call #${modelCall}`);
@@ -96,7 +95,7 @@ function mockWorld(
       return jsonResponse({ message: 'Not Found' }, 404);
     }
     if (url.includes('/repos/example/clips/contents/') && method === 'PUT') {
-      const body = JSON.parse(String(init?.body));
+      const body = JSON.parse(requestBody(init));
       recorded.savedPath = decodeURIComponent(url.split('/contents/')[1] ?? '');
       recorded.savedMarkdown = base64ToUtf8(body.content);
       recorded.savedSha = body.sha ?? '';
@@ -107,7 +106,7 @@ function mockWorld(
     }
     if (url.includes('/repos/example/clips/contents/') && method === 'DELETE') {
       recorded.deletedPath = decodeURIComponent(url.split('/contents/')[1] ?? '');
-      recorded.deletedSha = JSON.parse(String(init?.body)).sha;
+      recorded.deletedSha = JSON.parse(requestBody(init)).sha;
       return jsonResponse({ commit: { sha: 'delete-commit' } });
     }
     throw new Error(`unexpected request: ${method} ${url}`);
@@ -612,8 +611,8 @@ describe('chat turn', () => {
     // 包みを剥がさないとstageがvalidationに化け、429と500の区別も消える（ADR 0008）。
     let modelCalls = 0;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      if (!String(input).includes(':generateContent')) {
-        throw new Error(`unexpected request: ${String(input)}`);
+      if (!requestUrl(input).includes(':generateContent')) {
+        throw new Error(`unexpected request: ${requestUrl(input)}`);
       }
       modelCalls += 1;
       return jsonResponse(
@@ -645,10 +644,10 @@ describe('chat turn', () => {
   it('reports a permanent fetch failure as tool data instead of saving', async () => {
     let putCalled = false;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input);
+      const url = requestUrl(input);
       const method = init?.method ?? 'GET';
       if (url.includes(':generateContent')) {
-        const body = JSON.parse(String(init?.body));
+        const body = JSON.parse(requestBody(init));
         const hasToolResult = JSON.stringify(body).includes('functionResponse');
         return hasToolResult
           ? modelResponse([{ text: '中身が取れなかったわ。今回は何も残していないわよ。' }])

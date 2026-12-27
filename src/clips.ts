@@ -103,7 +103,7 @@ export async function updateClipExcerpt(env: Env, path: string, excerpt: string)
 }
 
 function placeholders(count: number): string {
-  return new Array(count).fill('?').join(', ');
+  return Array.from({ length: count }, () => '?').join(', ');
 }
 
 /**

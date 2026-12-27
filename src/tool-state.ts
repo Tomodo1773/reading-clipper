@@ -16,7 +16,8 @@ export interface ClipRefPayload {
 export class ToolState extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    ctx.blockConcurrencyWhile(async () => {
+    // 初期化の完了待ちと失敗時の再起動はDurable Objectのランタイムが担う。
+    void ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS loaded (
            url TEXT PRIMARY KEY,

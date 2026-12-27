@@ -2,7 +2,7 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import type { ChatJob, Env } from '../src/types';
-import { jsonResponse, makeEnv, readSlackCall, signedSlackRequest, slackAuthTestResponse } from './helpers';
+import { requestUrl,  jsonResponse, makeEnv, readSlackCall, signedSlackRequest, slackAuthTestResponse } from './helpers';
 
 interface SlackCall {
   method: string;
@@ -20,7 +20,7 @@ afterEach(() => {
 function mockSlackFetch(response: () => Response = () => jsonResponse({ ok: true })) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const call = await readSlackCall(input);
-    if (!call) throw new Error(`unexpected request: ${String(input)}`);
+    if (!call) throw new Error(`unexpected request: ${requestUrl(input)}`);
     slackCalls.push(call);
     return call.method === 'auth.test' ? slackAuthTestResponse() : response();
   });
