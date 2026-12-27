@@ -81,14 +81,10 @@ function clipBlocks(clip: DigestClip, index: number): AnyMessageBlock[] {
   const id = clipBlockId(index);
   const title = clipTitle(clip);
   const href = clipHref(clip);
-  const link = href
-    ? `*<${escapeMrkdwn(href)}|${escapeMrkdwn(title)}>*`
-    : `*${escapeMrkdwn(title)}*`;
+  const link = href ? `*<${escapeMrkdwn(href)}|${escapeMrkdwn(title)}>*` : `*${escapeMrkdwn(title)}*`;
   // 題名はこれまでどおり元記事へ向け、保存したMarkdownは小さな副リンクにする。
   // URLの無いバックフィル行は題名自体がGitHubを向くので重ねて出さない。
-  const saved = clip.url && clip.githubUrl
-    ? ` ・ <${escapeMrkdwn(clip.githubUrl)}|GitHub版>`
-    : '';
+  const saved = clip.url && clip.githubUrl ? ` ・ <${escapeMrkdwn(clip.githubUrl)}|GitHub版>` : '';
   const excerpt = clip.excerpt ? `\n${escapeMrkdwn(clip.excerpt)}` : '';
   const meta = [clipHost(clip.url), savedAt(clip.clippedAt)].filter(Boolean).join(' ・ ');
   const section: SectionBlock = {
@@ -115,10 +111,7 @@ function clipBlocks(clip: DigestClip, index: number): AnyMessageBlock[] {
 }
 
 export function digestBlocks(clips: DigestClip[]): AnyMessageBlock[] {
-  return [
-    ...headBlocks(clips.length),
-    ...clips.flatMap(clipBlocks),
-  ];
+  return [...headBlocks(clips.length), ...clips.flatMap(clipBlocks)];
 }
 
 /** blocksを読めないクライアントと通知に出る文。 */
@@ -149,9 +142,7 @@ export async function keepExistingClips(env: Env, clips: DigestClip[]): Promise<
         };
       } catch (error) {
         const clipError = asClipError(error, 'github');
-        console.warn(
-          JSON.stringify({ stage: clipError.stage, message: clipError.message, path: clip.path }),
-        );
+        console.warn(JSON.stringify({ stage: clipError.stage, message: clipError.message, path: clip.path }));
         // 確認できないことを「無い」と扱わない。GitHub版のURLだけを出さず、行は残す。
         return { clip, exists: true };
       }

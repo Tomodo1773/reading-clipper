@@ -20,11 +20,7 @@ export interface ClipPageOptions {
  * 属性値は必ず`"`で囲み、URLは`sourceHref`を通すこと。
  */
 function escapeHtml(value: string): string {
-  return value
-    .replace(/&/gu, '&amp;')
-    .replace(/</gu, '&lt;')
-    .replace(/>/gu, '&gt;')
-    .replace(/"/gu, '&quot;');
+  return value.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;');
 }
 
 /** 題名は複数行になりうる。1行へ畳んでから使う。 */
@@ -217,9 +213,7 @@ export function renderClipPage(clips: PageClip[], options: ClipPageOptions): str
     // 片付けたものが1件も無いうちは、節そのものを出さない。
     if (done.length > 0) {
       sections.push(`<h2>片付けたもの（${done.length}件）</h2>`);
-      sections.push(
-        `<ol class="done">${done.map((clip) => doneRow(clip, options.repo)).join('')}</ol>`,
-      );
+      sections.push(`<ol class="done">${done.map((clip) => doneRow(clip, options.repo)).join('')}</ol>`);
     }
   }
 

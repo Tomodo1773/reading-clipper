@@ -16,13 +16,7 @@ import {
   textContent,
 } from './html-markdown';
 import type { Env, FetchedContent } from './types';
-import {
-  canonicalizeUrl,
-  classifyUrl,
-  extractArxivId,
-  extractXPostId,
-  extractZennArticleSlug,
-} from './url';
+import { canonicalizeUrl, classifyUrl, extractArxivId, extractXPostId, extractZennArticleSlug } from './url';
 import { asRecord, assertOk, fetchWithTimeout, stringField } from './utils';
 
 /**
@@ -81,7 +75,12 @@ function finalize(content: FetchedBody): FetchedBody {
 async function fetchQiita(url: URL): Promise<FetchedBody> {
   const markdownUrl = new URL(url);
   if (!markdownUrl.pathname.endsWith('.md')) markdownUrl.pathname += '.md';
-  const response = await fetchWithTimeout(markdownUrl, { headers: { accept: 'text/markdown' } }, 15_000, 'fetch');
+  const response = await fetchWithTimeout(
+    markdownUrl,
+    { headers: { accept: 'text/markdown' } },
+    15_000,
+    'fetch',
+  );
   assertOk(response, 'fetch');
   const { fields, body } = splitFrontMatter(await response.text());
   return finalize({
@@ -109,9 +108,7 @@ const renderZenn = createHtmlToMarkdown({
     block: (element, { renderBlocks }) => {
       // Zennの`:::message`。記号を表す`span.msg-symbol`は捨て、本文だけ引用にする。
       if (element.tag === 'aside') {
-        const content = findDescendant(element.children, (node) =>
-          classList(node).includes('msg-content'),
-        );
+        const content = findDescendant(element.children, (node) => classList(node).includes('msg-content'));
         const body = renderBlocks(content?.children ?? element.children);
         return body ? prefixLines(body, '> ') : '';
       }
@@ -226,8 +223,7 @@ function expandXUrls(text: string, entities: Record<string, unknown> | undefined
     const shortUrl = stringField(entity, 'url');
     if (!shortUrl) continue;
     const target = stringField(entity, 'unwound_url') ?? stringField(entity, 'expanded_url');
-    const isMedia =
-      Boolean(stringField(entity, 'media_key')) || /\/(?:photo|video)\/\d+$/.test(target ?? '');
+    const isMedia = Boolean(stringField(entity, 'media_key')) || /\/(?:photo|video)\/\d+$/.test(target ?? '');
     expanded = expanded.split(shortUrl).join(isMedia ? '' : (target ?? shortUrl));
   }
   return expanded.trim();
@@ -254,7 +250,9 @@ function xMediaLines(post: Record<string, unknown>, media: Map<string, Record<st
   if (!Array.isArray(keys)) return [];
   return keys.flatMap((key) => {
     const item = typeof key === 'string' ? media.get(key) : undefined;
-    const alt = stringField(item, 'alt_text')?.replace(/[[\]\s]+/g, ' ').trim();
+    const alt = stringField(item, 'alt_text')
+      ?.replace(/[[\]\s]+/g, ' ')
+      .trim();
     if (stringField(item, 'type') === 'photo') {
       const src = stringField(item, 'url');
       return src ? [`![${alt || '画像'}](${src})`] : [];
@@ -312,7 +310,10 @@ async function fetchX(url: URL, env: Env): Promise<FetchedBody> {
   const author = users.get(stringField(data, 'author_id') ?? '');
   const username = stringField(author, 'username');
   const displayName = stringField(author, 'name');
-  const title = stringField(article, 'title') ?? stringField(data, 'article_title') ?? `Post by @${username ?? 'unknown'}`;
+  const title =
+    stringField(article, 'title') ??
+    stringField(data, 'article_title') ??
+    `Post by @${username ?? 'unknown'}`;
   const attribution = xAttribution(author);
   const markdown = `# ${title}\n\n${attribution ? `${attribution}\n\n` : ''}${body.join('\n\n')}`;
 
@@ -360,9 +361,7 @@ const arxivRules: RenderRules = {
     if (isArxivFrontMatter(element)) return '';
     // アルゴリズムの擬似コード。`<pre>`ではなく行ごとの`div`なので、放置すると1行ずつ段落へ割れる。
     if (element.tag !== 'div' || !classList(element).includes('ltx_listing')) return undefined;
-    const code = collectDescendants(element.children, (node) =>
-      classList(node).includes('ltx_listingline'),
-    )
+    const code = collectDescendants(element.children, (node) => classList(node).includes('ltx_listingline'))
       .map((line) => renderInline(line.children).replace(/\s+/g, ' ').trim())
       .join('\n');
     return code ? codeBlock(code) : '';
@@ -375,7 +374,9 @@ function arxivAbstract(nodes: HtmlNode[]): string | undefined {
     nodes,
     (node) => node.tag === 'blockquote' && classList(node).includes('abstract'),
   );
-  const text = textContent(blockquote?.children ?? []).replace(/^\s*Abstract:\s*/i, '').trim();
+  const text = textContent(blockquote?.children ?? [])
+    .replace(/^\s*Abstract:\s*/i, '')
+    .trim();
   return text || undefined;
 }
 
@@ -384,12 +385,7 @@ function arxivAbstract(nodes: HtmlNode[]): string | undefined {
  * こちらは本文や構造化データが`<body>`側にあるフェッチャーが使う。
  */
 async function fetchPageHtml(pageUrl: string): Promise<string> {
-  const response = await fetchWithTimeout(
-    pageUrl,
-    { headers: { accept: 'text/html' } },
-    30_000,
-    'fetch',
-  );
+  const response = await fetchWithTimeout(pageUrl, { headers: { accept: 'text/html' } }, 30_000, 'fetch');
   assertOk(response, 'fetch');
   return response.text();
 }
@@ -433,9 +429,7 @@ async function fetchArxiv(url: URL): Promise<FetchedBody> {
 
   const paperHtml = await fetchPageHtml(htmlUrl);
   // 左のTOCサイドバーには本文と同じ文字列が並ぶため、テキストではなく構造で本文を選ぶ。
-  const document = findDescendant(parseHtml(paperHtml), (node) =>
-    classList(node).includes('ltx_document'),
-  );
+  const document = findDescendant(parseHtml(paperHtml), (node) => classList(node).includes('ltx_document'));
   if (!document) throw new ClipError('arXiv HTML had no ltx_document', 'fetch', false);
 
   return finalize({
@@ -595,7 +589,11 @@ async function fetchWeb(url: URL, env: Env): Promise<FetchedBody> {
 
   // 失敗時は`data`ごと欠落するため、理由はトップレベルの`error`にしか入らない。
   if (root?.success !== true) {
-    throw new ClipError(`Firecrawl reported failure: ${stringField(root, 'error') ?? 'no reason'}`, 'fetch', false);
+    throw new ClipError(
+      `Firecrawl reported failure: ${stringField(root, 'error') ?? 'no reason'}`,
+      'fetch',
+      false,
+    );
   }
   // Firecrawlは取得先が404でも`success: true`で404ページのMarkdownを返す。
   const targetStatus = metadata?.statusCode;
@@ -659,9 +657,7 @@ async function readHead(response: Response, limit: number): Promise<string> {
  * サムネイルが無くても、着いた先が分からなくても、クリップの保存は成立する。
  * **失敗はすべて握り潰し、`resolvedUrl`は入力のままにして投げない**。
  */
-export async function fetchPageHead(
-  pageUrl: string,
-): Promise<{ resolvedUrl: string; imageUrl?: string }> {
+export async function fetchPageHead(pageUrl: string): Promise<{ resolvedUrl: string; imageUrl?: string }> {
   try {
     const response = await fetchWithTimeout(
       pageUrl,

@@ -105,17 +105,16 @@ describe('selectDigestClips', () => {
       { path: 'clips/b.md', clippedAt: '2026-08-10T00:00:00.000Z' },
       { path: 'clips/c.md', clippedAt: '2026-08-15T00:00:00.000Z', lastShownAt: '2026-08-05T00:00:00.000Z' },
       { path: 'clips/d.md', clippedAt: '2026-08-12T00:00:00.000Z', lastShownAt: '2026-08-01T00:00:00.000Z' },
-      { path: 'clips/gone.md', clippedAt: '2026-08-14T00:00:00.000Z', dismissedAt: '2026-08-16T00:00:00.000Z' },
+      {
+        path: 'clips/gone.md',
+        clippedAt: '2026-08-14T00:00:00.000Z',
+        dismissedAt: '2026-08-16T00:00:00.000Z',
+      },
     ]);
 
     const clips = await selectDigestClips(env);
 
-    expect(clips.map((clip) => clip.path)).toEqual([
-      'clips/b.md',
-      'clips/a.md',
-      'clips/d.md',
-      'clips/c.md',
-    ]);
+    expect(clips.map((clip) => clip.path)).toEqual(['clips/b.md', 'clips/a.md', 'clips/d.md', 'clips/c.md']);
   });
 
   it('caps the candidates however many are waiting', async () => {
@@ -206,10 +205,7 @@ describe('selectClipsByPath', () => {
     });
     await setClipDismissed(env, 'clips/Workerの設計.md', true, '2026-08-02T00:00:00.000Z');
 
-    const clips = await selectClipsByPath(env, [
-      'clips/Workerの設計.md',
-      'clips/GitHubにだけある.md',
-    ]);
+    const clips = await selectClipsByPath(env, ['clips/Workerの設計.md', 'clips/GitHubにだけある.md']);
 
     expect(clips.get('clips/Workerの設計.md')).toMatchObject({
       title: 'Workerの設計',
@@ -247,10 +243,7 @@ describe('selectAllClips', () => {
       { path: 'clips/a.md', clippedAt: '2026-08-01T00:00:00.000Z' },
     ]);
 
-    expect((await selectAllClips(env)).map((clip) => clip.path)).toEqual([
-      'clips/a.md',
-      'clips/b.md',
-    ]);
+    expect((await selectAllClips(env)).map((clip) => clip.path)).toEqual(['clips/a.md', 'clips/b.md']);
   });
 
   it('reads the columns the page needs, including the dismissed mark', async () => {
@@ -277,15 +270,11 @@ describe('clipTitle', () => {
   // ダイジェストの行と検索の結果が、同じ題名でクリップを呼ぶための1本。
   it('reads a title out of the path when the row has none', () => {
     // バックフィル由来の行は`title`を持たない（ADR 0010）。
-    expect(
-      clipTitle({ path: 'clips/題名の無い記事.md', title: null }),
-    ).toBe('題名の無い記事');
+    expect(clipTitle({ path: 'clips/題名の無い記事.md', title: null })).toBe('題名の無い記事');
   });
 
   it('prefers the stored title, which keeps what the file name had to drop', () => {
-    expect(
-      clipTitle({ path: 'clips/Worker-設計.md', title: 'Worker/設計' }),
-    ).toBe('Worker/設計');
+    expect(clipTitle({ path: 'clips/Worker-設計.md', title: 'Worker/設計' })).toBe('Worker/設計');
   });
 });
 
@@ -302,4 +291,3 @@ describe('deleteClip', () => {
     expect(await deleteClip(env, 'clips/does-not-exist.md')).toBe(false);
   });
 });
-

@@ -1,11 +1,4 @@
-export type ProcessingStage =
-  | 'validation'
-  | 'fetch'
-  | 'decision'
-  | 'chat'
-  | 'github'
-  | 'slack'
-  | 'clips';
+export type ProcessingStage = 'validation' | 'fetch' | 'decision' | 'chat' | 'github' | 'slack' | 'clips';
 
 export class ClipError extends Error {
   constructor(
@@ -81,10 +74,7 @@ export function settleQueueFailure(
   });
 }
 
-export function asClipError(
-  error: unknown,
-  stage: ProcessingStage,
-): ClipError {
+export function asClipError(error: unknown, stage: ProcessingStage): ClipError {
   if (error instanceof ClipError) return error;
   const message = error instanceof Error ? error.message : String(error);
   return new ClipError(message, stage, true, undefined, {

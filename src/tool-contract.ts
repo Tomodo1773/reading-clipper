@@ -41,10 +41,7 @@ export const coreToolSchemas = {
       .max(LIST_CLIPS_LIMIT)
       .default(LIST_CLIPS_LIMIT)
       .describe('新しい順で返す件数。'),
-    dismissed: z
-      .boolean()
-      .optional()
-      .describe('falseなら片付けていないもの、trueなら片付けたものだけ。'),
+    dismissed: z.boolean().optional().describe('falseなら片付けていないもの、trueなら片付けたものだけ。'),
   }),
   read_clip: z.object({
     clip_ref: z.string().min(1).describe('list_clipsまたはfind_clipsが返したclip_ref。'),

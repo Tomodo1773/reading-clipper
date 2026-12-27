@@ -33,9 +33,7 @@ describe('ToolState', () => {
 
     expect(await stub.putLoaded(reloaded)).toBe(first);
     expect(await stub.resolveLoaded(first)).toEqual(reloaded);
-    expect(await stub.putLoaded({ ...content, canonicalUrl: 'https://example.com/other' })).not.toBe(
-      first,
-    );
+    expect(await stub.putLoaded({ ...content, canonicalUrl: 'https://example.com/other' })).not.toBe(first);
   });
 
   it('keeps one ref per clip path across searches', async () => {

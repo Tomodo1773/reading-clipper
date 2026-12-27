@@ -142,10 +142,7 @@ function makeClipFileName(title: string): string {
   // clips/README.mdはフォルダのREADMEに予約し、記事には使わない（ADR 0017、ADR 0032）。
   if (/^readme$/iu.test(name)) name = `${name}-clip`;
 
-  name = truncateToBytes(name, MAX_FILE_NAME_BYTES - CLIP_EXTENSION.length).replace(
-    /[-.\s]+$/gu,
-    '',
-  );
+  name = truncateToBytes(name, MAX_FILE_NAME_BYTES - CLIP_EXTENSION.length).replace(/[-.\s]+$/gu, '');
   return `${name || FALLBACK_FILE_NAME}${CLIP_EXTENSION}`;
 }
 

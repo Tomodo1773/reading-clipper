@@ -17,4 +17,3 @@ jobs:
       - name: Verify instruction files are identical
         shell: bash
         run: cmp --silent AGENTS.md CLAUDE.md
-

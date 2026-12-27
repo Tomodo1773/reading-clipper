@@ -127,7 +127,10 @@ describe('MCP Edge protocol', () => {
     );
     const body = await response.text();
     const data = body.startsWith('event:')
-      ? body.split('\n').find((line) => line.startsWith('data: '))?.slice(6)
+      ? body
+          .split('\n')
+          .find((line) => line.startsWith('data: '))
+          ?.slice(6)
       : body;
     const payload = JSON.parse(data ?? '') as { result?: { tools?: Array<{ name: string }> } };
 

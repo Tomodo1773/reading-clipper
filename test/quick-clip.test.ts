@@ -4,7 +4,9 @@ import { resetGitHubTokenCache } from '../src/github';
 import { linkCandidates, runQuickClip, soleUrl } from '../src/quick-clip';
 import type { TranslateJob } from '../src/types';
 import { base64ToUtf8 } from '../src/utils';
-import { requestUrl, requestBody, 
+import {
+  requestUrl,
+  requestBody,
   generatePrivateKeyPem,
   htmlResponse,
   jsonResponse,
@@ -46,21 +48,14 @@ function decisionReply(questions: Record<string, DecisionQuestionBody>, picks: P
       const pick = picks[id];
       if (question.type === 'noul') {
         const probability = typeof pick === 'number' ? pick : 0.5;
-        return [
-          id,
-          { type: 'noul', noul: probability, confidence: Math.max(probability, 1 - probability) },
-        ];
+        return [id, { type: 'noul', noul: probability, confidence: Math.max(probability, 1 - probability) }];
       }
       const criteria = question.criteria ?? {};
       const keys = Object.keys(criteria);
       const [option, probability] = Array.isArray(pick) ? pick : [keys[0] ?? '', 1 / keys.length];
-      const choice = keys.includes(option)
-        ? option
-        : (keys.find((key) => criteria[key] === option) ?? '');
+      const choice = keys.includes(option) ? option : (keys.find((key) => criteria[key] === option) ?? '');
       const rest = (1 - probability) / (keys.length - 1);
-      const probabilities = Object.fromEntries(
-        keys.map((key) => [key, key === choice ? probability : rest]),
-      );
+      const probabilities = Object.fromEntries(keys.map((key) => [key, key === choice ? probability : rest]));
       return [id, { type: 'choice', choice, confidence: probability, probabilities }];
     }),
   );
@@ -277,10 +272,7 @@ describe('quick clip', () => {
     const turn = await run(WEB_ARTICLE);
 
     expect(recorded.savedPaths).toEqual(['clips/Scaling-Artifacts.md']);
-    expect(Object.keys(recorded.decisionBodies[0]?.questions ?? {}).sort()).toEqual([
-      'kind',
-      'language',
-    ]);
+    expect(Object.keys(recorded.decisionBodies[0]?.questions ?? {}).sort()).toEqual(['kind', 'language']);
     expect(turn?.saved).toEqual([{ path: 'clips/Scaling-Artifacts.md', title: 'Scaling Artifacts' }]);
   });
 
@@ -368,10 +360,7 @@ describe('quick clip', () => {
   it('hands off to the agent when the target link resolves back to the same page', async () => {
     const recorded = mockWorld({
       postText: '同じ投稿への別URL https://twitter.com/bob/status/123',
-      decisions: [
-        { kind: ['introduction', 0.95], language: ['ja', 0.99] },
-        { link_001: 0.95 },
-      ],
+      decisions: [{ kind: ['introduction', 0.95], language: ['ja', 0.99] }, { link_001: 0.95 }],
     });
 
     expect(await run(POST)).toBeUndefined();

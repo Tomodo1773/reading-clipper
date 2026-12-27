@@ -4,11 +4,5 @@
   "singleQuote": true,
   "sortPackageJson": false,
   "embeddedLanguageFormatting": "off",
-  "ignorePatterns": [
-    "**/*.md",
-    "docs/**",
-    ".codex-*/**",
-    "worker-configuration.d.ts",
-    "pnpm-lock.yaml"
-  ]
+  "ignorePatterns": ["**/*.md", "docs/**", ".codex-*/**", "worker-configuration.d.ts", "pnpm-lock.yaml"]
 }

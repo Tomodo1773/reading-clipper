@@ -4,7 +4,7 @@ import { recordClip, setClipDismissed } from '../src/clips';
 import { resetGitHubTokenCache } from '../src/github';
 import { utf8ToBase64 } from '../src/utils';
 import type { Env } from '../src/types';
-import { requestUrl,  generatePrivateKeyPem, jsonResponse, makeEnv, resetClips } from './helpers';
+import { requestUrl, generatePrivateKeyPem, jsonResponse, makeEnv, resetClips } from './helpers';
 
 let privateKeyPem: string;
 
@@ -27,10 +27,10 @@ describe('Core MCP RPC', () => {
       clippedAt: '2026-08-24T00:00:00.000Z',
     });
 
-    const result = await CoreMcpEntrypoint.prototype.callTool.call(
-      { env } as unknown as CoreMcpEntrypoint,
-      { name: 'set_clip_dismissed', args: { path: 'clips/a.md', dismissed: true } },
-    );
+    const result = await CoreMcpEntrypoint.prototype.callTool.call({ env } as unknown as CoreMcpEntrypoint, {
+      name: 'set_clip_dismissed',
+      args: { path: 'clips/a.md', dismissed: true },
+    });
     expect(result).toEqual({ updated: true, path: 'clips/a.md', dismissed: true });
   });
 
@@ -119,9 +119,7 @@ describe('Core Web RPC', () => {
     });
     await setClipDismissed(env, 'clips/読み終えた記事.md', true, '2026-08-25T00:00:00.000Z');
 
-    const html = await CoreWebEntrypoint.prototype.clipPage.call(
-      { env } as unknown as CoreWebEntrypoint,
-    );
+    const html = await CoreWebEntrypoint.prototype.clipPage.call({ env } as unknown as CoreWebEntrypoint);
 
     expect(html).toContain(
       '<a href="https://example.com/edge" target="_blank" rel="noreferrer">公開境界</a>',
@@ -147,8 +145,11 @@ describe('Core Web RPC', () => {
     });
     const core = { env } as unknown as CoreWebEntrypoint;
 
-    expect(await CoreWebEntrypoint.prototype.dismissClip.call(core, 'clips/読まないと決めた.md'))
-      .toEqual({ updated: true, path: 'clips/読まないと決めた.md', dismissed: true });
+    expect(await CoreWebEntrypoint.prototype.dismissClip.call(core, 'clips/読まないと決めた.md')).toEqual({
+      updated: true,
+      path: 'clips/読まないと決めた.md',
+      dismissed: true,
+    });
     // 台帳に無いパスは、印の付けようがないことをそのまま返す。
     expect(await CoreWebEntrypoint.prototype.dismissClip.call(core, 'clips/無い.md')).toEqual({
       updated: false,

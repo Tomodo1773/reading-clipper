@@ -6,28 +6,30 @@ import {
   MAX_CONTENT_CHARS,
   truncateContent,
 } from '../src/fetchers';
-import { requestUrl, requestBody,  htmlResponse, jsonResponse, makeEnv } from './helpers';
+import { requestUrl, requestBody, htmlResponse, jsonResponse, makeEnv } from './helpers';
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('source fetchers', () => {
   it('takes the Qiita title from the front matter, not from the first body heading', async () => {
-    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        [
-          '---',
-          'title: TypeScriptの話',
-          'tags: TypeScript',
-          'author: alice',
-          'slide: false',
-          '---',
-          '# 全体像',
-          '',
-          '本文',
-        ].join('\n'),
-        { status: 200 },
-      ),
-    );
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(
+          [
+            '---',
+            'title: TypeScriptの話',
+            'tags: TypeScript',
+            'author: alice',
+            'slide: false',
+            '---',
+            '# 全体像',
+            '',
+            '本文',
+          ].join('\n'),
+          { status: 200 },
+        ),
+      );
     const result = await fetchContent('https://qiita.com/alice/items/abc', makeEnv());
     expect(requestUrl(spy.mock.calls[0]?.[0])).toBe('https://qiita.com/alice/items/abc.md');
     expect(result).toMatchObject({ source: 'qiita', title: 'TypeScriptの話', author: 'alice' });
@@ -359,10 +361,7 @@ describe('source fetchers', () => {
     const result = await fetchContent('https://arxiv.org/pdf/2608.18300v1', makeEnv());
 
     // absページのリンクが在庫と版の両方を決める。404を踏んで確かめない。
-    expect(requested).toEqual([
-      'https://arxiv.org/abs/2608.18300',
-      'https://arxiv.org/html/2608.18300v2',
-    ]);
+    expect(requested).toEqual(['https://arxiv.org/abs/2608.18300', 'https://arxiv.org/html/2608.18300v2']);
     expect(result).toMatchObject({
       source: 'arxiv',
       canonicalUrl: 'https://arxiv.org/abs/2608.18300',
@@ -409,7 +408,6 @@ describe('source fetchers', () => {
     });
     expect(result.version).toBeUndefined();
   });
-
 });
 
 /**
@@ -474,7 +472,11 @@ describe('fetchPageHead', () => {
 
   it('resolves a relative og:image against the page it landed on', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      htmlResponse('<meta property="og:image" content="/img/a.png">', 200, 'https://landed.example.com/posts/a'),
+      htmlResponse(
+        '<meta property="og:image" content="/img/a.png">',
+        200,
+        'https://landed.example.com/posts/a',
+      ),
     );
 
     expect(await fetchPageHead('https://example.com/posts/a')).toMatchObject({
@@ -487,9 +489,7 @@ describe('fetchPageHead', () => {
       htmlResponse('<meta property="og:image" content="https://cdn.example.com/a?w=1&amp;h=2">'),
     );
 
-    expect((await fetchPageHead('https://example.com/a')).imageUrl).toBe(
-      'https://cdn.example.com/a?w=1&h=2',
-    );
+    expect((await fetchPageHead('https://example.com/a')).imageUrl).toBe('https://cdn.example.com/a?w=1&h=2');
   });
 
   it('returns nothing when the page has no og:image', async () => {
@@ -591,9 +591,7 @@ describe('loadContent', () => {
 
     const result = await fetchContent('https://speakerdeck.com/ikedon/ikani-tsutaeru-ka', makeEnv());
 
-    expect(requestUrl(spy.mock.calls[0]?.[0])).toBe(
-      'https://speakerdeck.com/ikedon/ikani-tsutaeru-ka',
-    );
+    expect(requestUrl(spy.mock.calls[0]?.[0])).toBe('https://speakerdeck.com/ikedon/ikani-tsutaeru-ka');
     expect(result).toMatchObject({
       source: 'speakerdeck',
       canonicalUrl: 'https://speakerdeck.com/ikedon/ikani-tsutaeru-ka',
@@ -650,10 +648,7 @@ describe('loadContent', () => {
       ),
     );
 
-    const result = await fetchContent(
-      'https://www.docswell.com/s/1000ch/ZN7NJ2-ai-collaboration',
-      makeEnv(),
-    );
+    const result = await fetchContent('https://www.docswell.com/s/1000ch/ZN7NJ2-ai-collaboration', makeEnv());
 
     expect(result).toMatchObject({
       source: 'docswell',

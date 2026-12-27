@@ -51,12 +51,8 @@ export class ThreadAgent extends DurableObject<Env> {
             SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', at, '+90 days')
           WHERE expires_at IS NULL`,
       );
-      ctx.storage.sql.exec(
-        'CREATE INDEX IF NOT EXISTS turns_expires_at ON turns (expires_at)',
-      );
-      ctx.storage.sql.exec(
-        'CREATE INDEX IF NOT EXISTS handled_expires_at ON handled (expires_at)',
-      );
+      ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS turns_expires_at ON turns (expires_at)');
+      ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS handled_expires_at ON handled (expires_at)');
       await this.deleteExpiredAndSchedule();
     });
   }
@@ -86,12 +82,7 @@ export class ThreadAgent extends DurableObject<Env> {
   }
 
   /** appendedに含まれるtool call/resultを同じ期限で保存する。 */
-  async save(
-    eventId: string,
-    appended: string[],
-    reply: string,
-    saved: SavedClip[],
-  ): Promise<void> {
+  async save(eventId: string, appended: string[], reply: string, saved: SavedClip[]): Promise<void> {
     const at = new Date().toISOString();
     this.insertTurn(appended, at);
     this.ctx.storage.sql.exec(
@@ -129,9 +120,7 @@ export class ThreadAgent extends DurableObject<Env> {
   }
 
   private addColumnIfMissing(table: 'turns' | 'handled', column: string, type: string): void {
-    const columns = this.ctx.storage.sql
-      .exec<{ name: string }>(`PRAGMA table_info(${table})`)
-      .toArray();
+    const columns = this.ctx.storage.sql.exec<{ name: string }>(`PRAGMA table_info(${table})`).toArray();
     if (!columns.some((value) => value.name === column)) {
       this.ctx.storage.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     }

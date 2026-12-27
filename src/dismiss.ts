@@ -104,10 +104,7 @@ function clipPaths(blocks: AnyMessageBlock[]): Map<string, string> {
  * 残すブロックはSlackのpayloadに入っているものをそのまま使い、作り直さない。
  * D1から作り直すと、ボタンを1回押すたびに残り全件のサムネイルを取り直すことになる。
  */
-export function keepAliveClips(
-  blocks: AnyMessageBlock[],
-  alive: ReadonlySet<string>,
-): AnyMessageBlock[] {
+export function keepAliveClips(blocks: AnyMessageBlock[], alive: ReadonlySet<string>): AnyMessageBlock[] {
   const paths = clipPaths(blocks);
   return blocks.filter((block) => {
     const id = groupId(block);

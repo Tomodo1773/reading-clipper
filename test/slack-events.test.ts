@@ -2,7 +2,14 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import type { ChatJob, Env } from '../src/types';
-import { requestUrl,  jsonResponse, makeEnv, readSlackCall, signedSlackRequest, slackAuthTestResponse } from './helpers';
+import {
+  requestUrl,
+  jsonResponse,
+  makeEnv,
+  readSlackCall,
+  signedSlackRequest,
+  slackAuthTestResponse,
+} from './helpers';
 
 interface SlackCall {
   method: string;

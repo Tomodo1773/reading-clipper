@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { digestBlocks } from '../src/digest';
 import { clipReplyBlocks } from '../src/dismiss';
 import worker from '../src/index';
-import { requestUrl, 
+import {
+  requestUrl,
   jsonResponse,
   makeEnv,
   readSlackCall,
@@ -223,10 +224,7 @@ describe('返信のボタン押下', () => {
     };
   }
 
-  async function pressReply(
-    path: string,
-    clips: { path: string; title: string }[],
-  ): Promise<void> {
+  async function pressReply(path: string, clips: { path: string; title: string }[]): Promise<void> {
     const ctx = createExecutionContext();
     await worker.fetch(await signedInteractivityRequest(replyPress(path, clips)), makeEnv(), ctx);
     await waitOnExecutionContext(ctx);
@@ -240,9 +238,7 @@ describe('返信のボタン押下', () => {
 
     expect((await dismissedAt(CLIP_PATH))?.dismissed_at).not.toBeNull();
     // 本文はクリップの組に属さないので残り、ボタンだけが消える。
-    expect(updates[0]?.blocks).toEqual([
-      { type: 'markdown', text: REPLY },
-    ]);
+    expect(updates[0]?.blocks).toEqual([{ type: 'markdown', text: REPLY }]);
   });
 
   it('keeps the buttons of the clips that are still waiting', async () => {

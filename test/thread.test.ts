@@ -58,27 +58,17 @@ describe('ThreadAgent', () => {
     await stub.save('EvTurn', [greeting, answer], '保存したわ。', []);
 
     const rows = await runInDurableObject(stub, (_instance, state) =>
-      state.storage.sql
-        .exec<{ expires_at: string }>(
-          'SELECT expires_at FROM turns ORDER BY seq',
-        )
-        .toArray(),
+      state.storage.sql.exec<{ expires_at: string }>('SELECT expires_at FROM turns ORDER BY seq').toArray(),
     );
     expect(new Set(rows.map((row) => row.expires_at)).size).toBe(1);
   });
 
   it('deletes expired turns, handled events, and saved reply clips from the alarm', async () => {
     const stub = thread('D123:retention-alarm');
-    await stub.save('EvOld', [greeting, answer], '古い返信', [
-      { path: 'clips/old.md', title: 'old' },
-    ]);
+    await stub.save('EvOld', [greeting, answer], '古い返信', [{ path: 'clips/old.md', title: 'old' }]);
     await runInDurableObject(stub, async (_instance, state) => {
-      state.storage.sql.exec(
-        "UPDATE turns SET expires_at = '2000-01-01T00:00:00.000Z'",
-      );
-      state.storage.sql.exec(
-        "UPDATE handled SET expires_at = '2000-01-01T00:00:00.000Z'",
-      );
+      state.storage.sql.exec("UPDATE turns SET expires_at = '2000-01-01T00:00:00.000Z'");
+      state.storage.sql.exec("UPDATE handled SET expires_at = '2000-01-01T00:00:00.000Z'");
     });
 
     await runInDurableObject(stub, (instance) => (instance as ThreadAgent).alarm());

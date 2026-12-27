@@ -7,7 +7,14 @@ import { resetGitHubTokenCache } from '../src/github';
 import worker from '../src/index';
 import type { ThreadAgent } from '../src/thread';
 import type { Env } from '../src/types';
-import { requestUrl,  generatePrivateKeyPem, jsonResponse, makeEnv, readSlackCall, resetClips } from './helpers';
+import {
+  requestUrl,
+  generatePrivateKeyPem,
+  jsonResponse,
+  makeEnv,
+  readSlackCall,
+  resetClips,
+} from './helpers';
 
 interface Stub {
   namespace: DurableObjectNamespace<ThreadAgent>;
@@ -194,10 +201,7 @@ describe('weekly digest', () => {
     const slack = mockSlack();
     const thread = threadStub();
 
-    await runWeeklyDigest(
-      digestEnv({ THREAD: thread.namespace }),
-      new Date('2026-08-16T00:00:00.000Z'),
-    );
+    await runWeeklyDigest(digestEnv({ THREAD: thread.namespace }), new Date('2026-08-16T00:00:00.000Z'));
 
     // cronにはSlackのイベントが無いので、DMのチャンネルIDはconversations.openで引く。
     expect(slack.bodies['conversations.open']).toEqual({ users: 'U_ALLOWED' });
@@ -213,9 +217,7 @@ describe('weekly digest', () => {
     const groups = groupsOf(posted.blocks);
     expect(Object.keys(groups)).toEqual(['clip-0', 'clip-1']);
     // urlがNULLの行（バックフィル由来）はGitHubのファイルへリンクする。
-    expect(JSON.stringify(groups['clip-0'])).toContain(
-      'https://github.com/example/clips/blob/trunk/clips/',
-    );
+    expect(JSON.stringify(groups['clip-0'])).toContain('https://github.com/example/clips/blob/trunk/clips/');
     // タイトルが列にあればそれを使う。パス末尾はファイル名として削られている。
     expect(JSON.stringify(groups['clip-1'])).toContain('保存した記事');
     expect(JSON.stringify(groups['clip-1'])).toContain('本文の書き出しがここに入る。');
@@ -240,18 +242,14 @@ describe('weekly digest', () => {
 
     // スレッドの文脈に一覧が残るので、「2番目のやつ片付けて」をAIが解決できる。
     expect(thread.names).toEqual(['D123:1700000000.000100']);
-    const turns = thread.appended.map(
-      (message) => JSON.parse(message) as { role: string; content: string },
-    );
+    const turns = thread.appended.map((message) => JSON.parse(message) as { role: string; content: string });
     // 履歴は他のターンと同じく user から始める。
     expect(turns.map((turn) => turn.role)).toEqual(['user', 'assistant']);
     expect(turns[1]?.content).toContain('1. バックフィルの記事（clips/バックフィルの記事.md）');
     expect(turns[1]?.content).toContain('2. 保存した記事（clips/ファイル名.md）');
 
     // 出した分にだけ提示済みの印が付く。
-    const shown = await testEnv.CLIPS.prepare(
-      'SELECT count(*) AS n FROM clips WHERE last_shown_at = ?',
-    )
+    const shown = await testEnv.CLIPS.prepare('SELECT count(*) AS n FROM clips WHERE last_shown_at = ?')
       .bind('2026-08-16T00:00:00.000Z')
       .first<{ n: number }>();
     expect(shown?.n).toBe(2);
@@ -283,7 +281,11 @@ describe('weekly digest', () => {
   it('drops an unreachable thumbnail but still posts the digest', async () => {
     // Slackは取得できないimage_urlを渡すとメッセージ全体を拒否する。渡す前に落とす。
     await seed([
-      { path: 'clips/生きている.md', url: 'https://example.com/1', imageUrl: 'https://img.example.com/1.png' },
+      {
+        path: 'clips/生きている.md',
+        url: 'https://example.com/1',
+        imageUrl: 'https://img.example.com/1.png',
+      },
       { path: 'clips/消えた.md', url: 'https://example.com/2', imageUrl: 'https://gone.example.com/2.png' },
       { path: 'clips/画像でない.md', url: 'https://example.com/3', imageUrl: 'https://html.example.com/3' },
     ]);
@@ -334,12 +336,13 @@ describe('weekly digest', () => {
       throw new Error(`unexpected request: ${url}`);
     });
 
-    await expect(
-      runWeeklyDigest(digestEnv({ THREAD: threadStub().namespace })),
-    ).rejects.toThrow('missing_scope');
+    await expect(runWeeklyDigest(digestEnv({ THREAD: threadStub().namespace }))).rejects.toThrow(
+      'missing_scope',
+    );
 
-    const row = await testEnv.CLIPS.prepare('SELECT last_shown_at FROM clips')
-      .first<{ last_shown_at: string | null }>();
+    const row = await testEnv.CLIPS.prepare('SELECT last_shown_at FROM clips').first<{
+      last_shown_at: string | null;
+    }>();
     expect(row?.last_shown_at).toBeNull();
   });
 
@@ -347,10 +350,7 @@ describe('weekly digest', () => {
     const slack = mockSlack();
     const thread = threadStub();
 
-    await runWeeklyDigest(
-      digestEnv({ THREAD: thread.namespace }),
-      new Date('2026-08-16T00:00:00.000Z'),
-    );
+    await runWeeklyDigest(digestEnv({ THREAD: thread.namespace }), new Date('2026-08-16T00:00:00.000Z'));
 
     const posted = slack.bodies['chat.postMessage'] as { blocks: unknown[] };
     expect(posted.blocks).toHaveLength(2);
@@ -438,9 +438,7 @@ describe('keepAliveClips', () => {
 
 describe('digestBlocks', () => {
   it('escapes a pipe in the article URL so the link does not break', () => {
-    const blocks = digestBlocks([
-      digestClip({ path: 'clips/記事.md', url: 'https://example.com/a?x=b|c' }),
-    ]);
+    const blocks = digestBlocks([digestClip({ path: 'clips/記事.md', url: 'https://example.com/a?x=b|c' })]);
 
     expect(JSON.stringify(blocks)).toContain('https://example.com/a?x=b%7Cc|記事');
   });

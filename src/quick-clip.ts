@@ -26,13 +26,7 @@ const POST_INPUT_CHARS = 4_000;
 const MAX_TARGET_LINK_QUESTIONS = 20;
 
 /** fetcherのsourceだけで元記事と確定できる種別（ADR 0040）。 */
-const ALWAYS_ARTICLE_SOURCES = new Set<ClipSource>([
-  'qiita',
-  'zenn',
-  'arxiv',
-  'speakerdeck',
-  'docswell',
-]);
+const ALWAYS_ARTICLE_SOURCES = new Set<ClipSource>(['qiita', 'zenn', 'arxiv', 'speakerdeck', 'docswell']);
 
 /**
  * コードで組み立てたツール呼び出しには、Gemini 3以降が求めるthoughtSignatureが無い。
@@ -96,10 +90,8 @@ const KIND_QUESTION = {
       '元記事。ブログ、解説、ドキュメント、まとめ記事、書き手自身のオリジナル記事など、それ自体が独立した読み物。参考リンクが多くても、特定の別記事の要約・紹介でなければこちら。',
     introduction:
       '紹介。別の記事・発表・資料の内容を紹介・要約・共有するSNS投稿。文字数の長さや所感の有無は関係なく、本命の中身がリンク先や別の元記事にあるならこちら。',
-    comment_only:
-      '感想だけ。元記事も中身のある本文も無く、別の記事の紹介でもない単なる感想やつぶやき。',
-    not_article:
-      '読み物でない。ログイン画面、同意画面、Bot検証、エラーページ、中身の無い中継ページ。',
+    comment_only: '感想だけ。元記事も中身のある本文も無く、別の記事の紹介でもない単なる感想やつぶやき。',
+    not_article: '読み物でない。ログイン画面、同意画面、Bot検証、エラーページ、中身の無い中継ページ。',
   },
 } as const satisfies DecisionQuestion;
 
@@ -133,9 +125,10 @@ function isTargetLinkQuestion(url: string): DecisionQuestion {
   };
 }
 
-function confidentChoice(
-  answer: DecisionAnswer<DecisionQuestion> | undefined,
-): { choice?: string; probability?: number } {
+function confidentChoice(answer: DecisionAnswer<DecisionQuestion> | undefined): {
+  choice?: string;
+  probability?: number;
+} {
   if (answer?.type !== 'choice') return {};
   const probability = answer.probabilities?.[answer.choice];
   if (probability === undefined) return {};
@@ -143,9 +136,10 @@ function confidentChoice(
 }
 
 /** booleanの確率はP(true)。閾値以上をtrue、1-閾値以下をfalse、その間を未確定とする。 */
-function confidentBoolean(
-  answer: DecisionAnswer<DecisionQuestion> | undefined,
-): { value?: boolean; probability?: number } {
+function confidentBoolean(answer: DecisionAnswer<DecisionQuestion> | undefined): {
+  value?: boolean;
+  probability?: number;
+} {
   if (answer?.type !== 'boolean') return {};
   const { probability } = answer;
   if (probability >= MIN_CONFIDENCE) return { value: true, probability };
@@ -295,9 +289,7 @@ function toolStep(toolName: string, input: JSONValue, output: JSONValue): ModelM
   return [
     {
       role: 'assistant',
-      content: [
-        { type: 'tool-call', toolCallId, toolName, input, providerOptions: SKIP_THOUGHT_SIGNATURE },
-      ],
+      content: [{ type: 'tool-call', toolCallId, toolName, input, providerOptions: SKIP_THOUGHT_SIGNATURE }],
     },
     {
       role: 'tool',

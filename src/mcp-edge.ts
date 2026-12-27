@@ -5,12 +5,7 @@ import {
   originValidationResponse,
 } from '@modelcontextprotocol/server';
 import type { CoreMcpEntrypoint } from './core-rpc';
-import {
-  coreToolDescriptions,
-  coreToolNames,
-  coreToolSchemas,
-  type CoreToolName,
-} from './tool-contract';
+import { coreToolDescriptions, coreToolNames, coreToolSchemas, type CoreToolName } from './tool-contract';
 
 export interface McpEdgeEnv {
   CORE: Service<CoreMcpEntrypoint>;

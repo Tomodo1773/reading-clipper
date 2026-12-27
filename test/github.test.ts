@@ -5,7 +5,7 @@ import {
   resetGitHubTokenCache,
   searchGitHubCode,
 } from '../src/github';
-import { requestUrl,  generateGitHubAppKeyPair, jsonResponse, makeEnv } from './helpers';
+import { requestUrl, generateGitHubAppKeyPair, jsonResponse, makeEnv } from './helpers';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -13,7 +13,10 @@ afterEach(() => {
 });
 
 function base64UrlToBytes(value: string): Uint8Array {
-  const padded = value.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(value.length / 4) * 4, '=');
+  const padded = value
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+    .padEnd(Math.ceil(value.length / 4) * 4, '=');
   return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
 }
 
@@ -171,7 +174,10 @@ describe('GitHub clip tree', () => {
   it('fails instead of reporting a partial scan when the tree is truncated', async () => {
     const { privateKeyPem } = await generateGitHubAppKeyPair();
     // 全件を見ていない以上、走査した結果として扱ってはならない（ADR 0031）。
-    const { env } = mockTree({ truncated: true, tree: [{ path: 'a.md', type: 'blob', sha: 'a' }] }, privateKeyPem);
+    const { env } = mockTree(
+      { truncated: true, tree: [{ path: 'a.md', type: 'blob', sha: 'a' }] },
+      privateKeyPem,
+    );
     await expect(listGitHubClipFiles(env)).rejects.toMatchObject({
       message: 'GitHub clip tree was truncated',
       stage: 'github',

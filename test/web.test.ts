@@ -5,7 +5,9 @@ import web, { type WebEnv } from '../src/web';
 const HOST = 'clips.example.com';
 
 function webEnv() {
-  const clipPage = vi.fn<CoreWebEntrypoint['clipPage']>(async () => '<!doctype html>\n<html lang="ja"><body>Clips</body></html>');
+  const clipPage = vi.fn<CoreWebEntrypoint['clipPage']>(
+    async () => '<!doctype html>\n<html lang="ja"><body>Clips</body></html>',
+  );
   const clipReadPage = vi.fn<CoreWebEntrypoint['clipReadPage']>(async (path) =>
     path === 'clips/a.md' ? '<html lang="ja"><body>保存した本文</body></html>' : undefined,
   );
@@ -27,7 +29,10 @@ function pageRequest(path = '/clips'): Request {
   return new Request(`https://${HOST}${path}`, { headers: { host: HOST } });
 }
 
-function dismissRequest(path = 'clips/a.md', headers: Record<string, string> = { origin: `https://${HOST}` }) {
+function dismissRequest(
+  path = 'clips/a.md',
+  headers: Record<string, string> = { origin: `https://${HOST}` },
+) {
   return new Request(`https://${HOST}/clips/dismiss`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', host: HOST, ...headers },

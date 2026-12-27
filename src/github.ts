@@ -102,11 +102,7 @@ export async function createGitHubAppJwt(
     });
   }
   const signature = new Uint8Array(
-    await crypto.subtle.sign(
-      'RSASSA-PKCS1-v1_5',
-      key,
-      new TextEncoder().encode(signingInput),
-    ),
+    await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(signingInput)),
   );
   return `${signingInput}.${bytesToBase64Url(signature)}`;
 }
@@ -184,10 +180,7 @@ export async function searchGitHubCode(env: Env, query: string): Promise<GitHubC
   if (!term) return [];
   const token = await getInstallationToken(env);
   const endpoint = new URL('https://api.github.com/search/code');
-  endpoint.searchParams.set(
-    'q',
-    `${term} in:file,path repo:${env.GITHUB_REPO} path:clips/ extension:md`,
-  );
+  endpoint.searchParams.set('q', `${term} in:file,path repo:${env.GITHUB_REPO} path:clips/ extension:md`);
   // 候補を見比べるには5件で足りる。続きが要るときは語を絞って探し直す（ADR 0020）。
   endpoint.searchParams.set('per_page', String(CODE_SEARCH_SIZE));
   const response = await fetchWithTimeout(
@@ -233,9 +226,7 @@ export async function searchGitHubCode(env: Env, query: string): Promise<GitHubC
     const contentMatch = textMatches
       .map(asRecord)
       .find((match) => stringField(match, 'property') === 'content');
-    const pathMatch = textMatches
-      .map(asRecord)
-      .find((match) => stringField(match, 'property') === 'path');
+    const pathMatch = textMatches.map(asRecord).find((match) => stringField(match, 'property') === 'path');
     matches.push({
       path,
       sha,
@@ -287,10 +278,7 @@ export async function listGitHubClipFiles(env: Env): Promise<string[]> {
   return paths;
 }
 
-async function getGitHubFilePayload(
-  env: Env,
-  path: string,
-): Promise<Record<string, unknown> | undefined> {
+async function getGitHubFilePayload(env: Env, path: string): Promise<Record<string, unknown> | undefined> {
   const token = await getInstallationToken(env);
   const response = await fetchWithTimeout(
     contentsUrl(env.GITHUB_REPO, path),
@@ -321,10 +309,7 @@ export async function getGitHubFile(env: Env, path: string): Promise<GitHubFile 
 }
 
 /** 所有マーカーなど本文そのものを調べる用途だけで使う。 */
-export async function getGitHubTextFile(
-  env: Env,
-  path: string,
-): Promise<GitHubTextFile | undefined> {
+export async function getGitHubTextFile(env: Env, path: string): Promise<GitHubTextFile | undefined> {
   const payload = await getGitHubFilePayload(env, path);
   if (!payload) return undefined;
   const file = githubFile(payload, path);

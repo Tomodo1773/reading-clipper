@@ -134,11 +134,7 @@ export function splitForTranslation(markdown: string): string[] {
   return chunks;
 }
 
-async function translateChunk(
-  env: Env,
-  google: GoogleGenerativeAIProvider,
-  chunk: string,
-): Promise<string> {
+async function translateChunk(env: Env, google: GoogleGenerativeAIProvider, chunk: string): Promise<string> {
   let result;
   try {
     result = await generateText({
@@ -212,10 +208,7 @@ async function translateClip(env: Env, job: TranslateJob): Promise<void> {
  * 訳せなくてもクリップ自体は保存できているので、Slackへは何も出さない。
  * 再試行を使い切ったら捨てる。本文は元の言語のまま残るので、同じURLを送り直せば取り直せる。
  */
-export async function handleTranslateMessage(
-  message: Message<TranslateJob>,
-  env: Env,
-): Promise<void> {
+export async function handleTranslateMessage(message: Message<TranslateJob>, env: Env): Promise<void> {
   const job = message.body;
   try {
     if (job?.version !== 1 || !job.path?.startsWith('clips/') || !job.sha) {
