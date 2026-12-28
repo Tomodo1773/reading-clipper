@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handleQueueMessage } from '../src/processor';
 import type { ThreadAgent } from '../src/thread';
 import type { ChatJob, SavedClip } from '../src/types';
-import { jsonResponse, makeEnv, modelResponse, readSlackCall } from './helpers';
+import { requestUrl, jsonResponse, makeEnv, modelResponse, readSlackCall } from './helpers';
 
 const job: ChatJob = {
   version: 2,
@@ -25,7 +25,9 @@ interface Post {
 /**
  * `chat.postMessage`だけを受ける。`routes`がundefinedを返した要求は想定外として投げる。
  */
-function mockSlackPosts(routes: (input: RequestInfo | URL) => Response | undefined = () => undefined): Post[] {
+function mockSlackPosts(
+  routes: (input: RequestInfo | URL) => Response | undefined = () => undefined,
+): Post[] {
   const posts: Post[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const call = await readSlackCall(input);
@@ -38,7 +40,7 @@ function mockSlackPosts(routes: (input: RequestInfo | URL) => Response | undefin
     }
     const routed = routes(input);
     if (routed) return routed;
-    throw new Error(`unexpected request: ${String(input)}`);
+    throw new Error(`unexpected request: ${requestUrl(input)}`);
   });
   return posts;
 }
@@ -50,9 +52,7 @@ interface Stub {
 }
 
 /** 会話の置き場だけを差し替える。モデルの呼び出しはprocessor側で走る。 */
-function threadStub(
-  stored: { history?: string[]; reply?: string; saved?: SavedClip[] } = {},
-): Stub {
+function threadStub(stored: { history?: string[]; reply?: string; saved?: SavedClip[] } = {}): Stub {
   const stub: Stub = {
     names: [],
     saved: [],
@@ -78,8 +78,8 @@ function threadStub(
 }
 
 function queueMessage(overrides: Partial<{ body: ChatJob; attempts: number }> = {}) {
-  const ack = vi.fn();
-  const retry = vi.fn();
+  const ack = vi.fn<Message<ChatJob>['ack']>();
+  const retry = vi.fn<Message<ChatJob>['retry']>();
   return {
     ack,
     retry,
@@ -94,7 +94,9 @@ function queueMessage(overrides: Partial<{ body: ChatJob; attempts: number }> = 
 
 describe('queue handler', () => {
   it('acks a permanently invalid message after notifying Slack', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ ok: true, ts: '1700000000.000200' }));
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse({ ok: true, ts: '1700000000.000200' }));
     const { ack, retry, message } = queueMessage({
       body: { ...job, version: 1 } as unknown as ChatJob,
     });
@@ -108,7 +110,7 @@ describe('queue handler', () => {
 
   it('runs the turn against the thread keyed by channel and thread_ts', async () => {
     const posts = mockSlackPosts((input) =>
-      String(input).includes(':generateContent')
+      requestUrl(input).includes(':generateContent')
         ? modelResponse([{ text: 'こんばんは。今日は何を読むの？' }])
         : undefined,
     );
@@ -120,14 +122,13 @@ describe('queue handler', () => {
     expect(thread.names).toEqual(['D123:1700000000.000100']);
     expect(posts.map((post) => post.text)).toEqual(['こんばんは。今日は何を読むの？']);
     // 保存の有無にかかわらず、モデルの標準MarkdownはMarkdown blockで出す（ADR 0019）。
-    expect(posts[0]?.blocks).toEqual([
-      { type: 'markdown', text: 'こんばんは。今日は何を読むの？' },
-    ]);
+    expect(posts[0]?.blocks).toEqual([{ type: 'markdown', text: 'こんばんは。今日は何を読むの？' }]);
     // user と assistant の2件が、JSONのまま会話へ積まれる。
     expect(thread.saved).toHaveLength(1);
-    expect(
-      (thread.saved[0]?.appended ?? []).map((message) => JSON.parse(message).role),
-    ).toEqual(['user', 'assistant']);
+    expect((thread.saved[0]?.appended ?? []).map((message) => JSON.parse(message).role)).toEqual([
+      'user',
+      'assistant',
+    ]);
     expect(thread.saved[0]?.clips).toEqual([]);
     expect(ack).toHaveBeenCalledOnce();
   });
@@ -180,41 +181,49 @@ describe('queue handler', () => {
    */
   const RETRY_TIMEOUT_MS = 20_000;
 
-  it('notifies and retries a transient final failure so Cloudflare can move it to the DLQ', async () => {
-    let slackNotified = false;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      if ((await readSlackCall(input))?.method === 'chat.postMessage') {
-        slackNotified = true;
-        return jsonResponse({ ok: true, ts: '1700000000.000200' });
-      }
-      return jsonResponse({ error: { message: 'gateway is unhappy' } }, 503);
-    });
-    const thread = threadStub();
-    const { ack, retry, message } = queueMessage({ attempts: 4 });
+  it(
+    'notifies and retries a transient final failure so Cloudflare can move it to the DLQ',
+    async () => {
+      let slackNotified = false;
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if ((await readSlackCall(input))?.method === 'chat.postMessage') {
+          slackNotified = true;
+          return jsonResponse({ ok: true, ts: '1700000000.000200' });
+        }
+        return jsonResponse({ error: { message: 'gateway is unhappy' } }, 503);
+      });
+      const thread = threadStub();
+      const { ack, retry, message } = queueMessage({ attempts: 4 });
 
-    await handleQueueMessage(message, makeEnv({ THREAD: thread.namespace }));
+      await handleQueueMessage(message, makeEnv({ THREAD: thread.namespace }));
 
-    expect(slackNotified).toBe(true);
-    expect(thread.saved).toEqual([]);
-    expect(ack).not.toHaveBeenCalled();
-    expect(retry).toHaveBeenCalledOnce();
-  }, RETRY_TIMEOUT_MS);
+      expect(slackNotified).toBe(true);
+      expect(thread.saved).toEqual([]);
+      expect(ack).not.toHaveBeenCalled();
+      expect(retry).toHaveBeenCalledOnce();
+    },
+    RETRY_TIMEOUT_MS,
+  );
 
-  it('keeps retrying quietly while attempts remain', async () => {
-    let slackNotified = false;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      if ((await readSlackCall(input))?.method === 'chat.postMessage') {
-        slackNotified = true;
-        return jsonResponse({ ok: true, ts: '1700000000.000200' });
-      }
-      return jsonResponse({ error: { message: 'gateway is unhappy' } }, 503);
-    });
-    const thread = threadStub();
-    const { retry, message } = queueMessage();
+  it(
+    'keeps retrying quietly while attempts remain',
+    async () => {
+      let slackNotified = false;
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if ((await readSlackCall(input))?.method === 'chat.postMessage') {
+          slackNotified = true;
+          return jsonResponse({ ok: true, ts: '1700000000.000200' });
+        }
+        return jsonResponse({ error: { message: 'gateway is unhappy' } }, 503);
+      });
+      const thread = threadStub();
+      const { retry, message } = queueMessage();
 
-    await handleQueueMessage(message, makeEnv({ THREAD: thread.namespace }));
+      await handleQueueMessage(message, makeEnv({ THREAD: thread.namespace }));
 
-    expect(retry).toHaveBeenCalledOnce();
-    expect(slackNotified).toBe(false);
-  }, RETRY_TIMEOUT_MS);
+      expect(retry).toHaveBeenCalledOnce();
+      expect(slackNotified).toBe(false);
+    },
+    RETRY_TIMEOUT_MS,
+  );
 });

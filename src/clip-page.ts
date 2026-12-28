@@ -20,11 +20,7 @@ export interface ClipPageOptions {
  * 属性値は必ず`"`で囲み、URLは`sourceHref`を通すこと。
  */
 function escapeHtml(value: string): string {
-  return value
-    .replace(/&/gu, '&amp;')
-    .replace(/</gu, '&lt;')
-    .replace(/>/gu, '&gt;')
-    .replace(/"/gu, '&quot;');
+  return value.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;');
 }
 
 /** 題名は複数行になりうる。1行へ畳んでから使う。 */
@@ -137,7 +133,8 @@ h2 { font-size:1rem; font-weight:600; color:var(--muted); margin:28px 0 4px; }
 /* 記事の画像・コード・表は、このページの幅を知らないまま入ってくる。 */
 .body img { max-width:100%; height:auto; }
 .body pre, .body table { display:block; overflow-x:auto; }
-a { color:var(--link); text-decoration:none; }
+a { color:var(--link); text-underline-offset:.15em; }
+.title a { text-decoration:none; }
 a:hover { text-decoration:underline; }
 @media (max-width:480px) { .clip img { width:88px; height:50px; } }
 `;
@@ -217,9 +214,7 @@ export function renderClipPage(clips: PageClip[], options: ClipPageOptions): str
     // 片付けたものが1件も無いうちは、節そのものを出さない。
     if (done.length > 0) {
       sections.push(`<h2>片付けたもの（${done.length}件）</h2>`);
-      sections.push(
-        `<ol class="done">${done.map((clip) => doneRow(clip, options.repo)).join('')}</ol>`,
-      );
+      sections.push(`<ol class="done">${done.map((clip) => doneRow(clip, options.repo)).join('')}</ol>`);
     }
   }
 

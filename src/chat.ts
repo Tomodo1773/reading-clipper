@@ -202,19 +202,13 @@ async function callModel(options: {
  * 保存の後にモデルがもう1手を挟んだターンで取りこぼす。
  * 同じ記事を2回渡されても保存先は同じなので、パスで重ねる。
  */
-function savedClips(
-  toolResults: StaticToolResult<ReturnType<typeof createTools>>[],
-): SavedClip[] {
+function savedClips(toolResults: StaticToolResult<ReturnType<typeof createTools>>[]): SavedClip[] {
   const saved = new Map<string, SavedClip>();
   for (const toolResult of toolResults) {
     if (toolResult.toolName !== 'save_loaded') continue;
     const output = toolResult.output;
     // 失敗のときの戻り値には`path`が無い。保存できたものだけをボタンにする。
-    if (
-      output.saved !== true ||
-      typeof output.path !== 'string' ||
-      typeof output.title !== 'string'
-    ) {
+    if (output.saved !== true || typeof output.path !== 'string' || typeof output.title !== 'string') {
       continue;
     }
     saved.set(output.path, { path: output.path, title: output.title });

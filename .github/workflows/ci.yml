@@ -4,13 +4,21 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '23 19 * * 2'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [static, workers, browser]
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,12 +46,52 @@ jobs:
         shell: bash
         run: sfw pnpm install --frozen-lockfile
 
-      - name: Run typecheck
-        run: pnpm typecheck
+      - name: Check workflows with actionlint
+        if: matrix.suite == 'static'
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 -o "$archive" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
 
-      - name: Run tests
-        run: pnpm test
+      - name: Static checks and Worker builds
+        if: matrix.suite == 'static'
+        run: |
+          sfw pnpm check
+          sfw pnpm dry-run
 
-      # Core、MCP Edge、Webの構文・bindingsを、デプロイせずに検証する。
-      - name: Validate Worker configurations
-        run: pnpm dry-run
+      - name: Worker tests with coverage
+        if: matrix.suite == 'workers'
+        run: sfw pnpm test:coverage
+
+      - name: Mutation tests
+        if: matrix.suite == 'workers' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: sfw pnpm test:mutation
+
+      - name: Local integration and browser tests
+        if: matrix.suite == 'browser'
+        run: |
+          sfw pnpm test:integration
+          sfw pnpm exec playwright install --with-deps chromium --only-shell
+          sfw pnpm test:e2e
+
+      - name: Save coverage, screenshots and failure traces
+        if: always() && matrix.suite != 'static'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.suite }}-results
+          path: |
+            coverage/
+            test-results/
+          retention-days: 7
+
+  # branch protectionが参照する名前を保ち、キャンセルやスキップも失敗にする。
+  build:
+    needs: verify
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.verify.result }}" = success

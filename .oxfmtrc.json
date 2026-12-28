@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 110,
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "embeddedLanguageFormatting": "off",
+  "overrides": [{ "files": ["wrangler*.jsonc"], "options": { "trailingComma": "none" } }],
+  "ignorePatterns": ["**/*.md", "docs/**", ".codex-*/**", "worker-configuration.d.ts", "pnpm-lock.yaml"]
+}

@@ -17,6 +17,8 @@ worker-configuration.d.ts
 node_modules/
 dist/
 coverage/
+test-results/
+playwright-report/
 
 # Local tooling
 .DS_Store

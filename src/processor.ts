@@ -38,9 +38,7 @@ export async function handleQueueMessage(message: Message<ChatJob>, env: Env): P
   const slack = new SlackAPIClient(env.SLACK_BOT_TOKEN);
   try {
     validateJob(job);
-    const thread = env.THREAD.get(
-      env.THREAD.idFromName(`${job.slackChannel}:${job.slackThreadTs}`),
-    );
+    const thread = env.THREAD.get(env.THREAD.idFromName(`${job.slackChannel}:${job.slackThreadTs}`));
     const stored = await thread.load(job.jobId);
     let { reply, saved } = stored;
     if (reply === undefined) {

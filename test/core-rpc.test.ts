@@ -4,7 +4,7 @@ import { recordClip, setClipDismissed } from '../src/clips';
 import { resetGitHubTokenCache } from '../src/github';
 import { utf8ToBase64 } from '../src/utils';
 import type { Env } from '../src/types';
-import { generatePrivateKeyPem, jsonResponse, makeEnv, resetClips } from './helpers';
+import { requestUrl, generatePrivateKeyPem, jsonResponse, makeEnv, resetClips } from './helpers';
 
 let privateKeyPem: string;
 
@@ -27,10 +27,10 @@ describe('Core MCP RPC', () => {
       clippedAt: '2026-08-24T00:00:00.000Z',
     });
 
-    const result = await CoreMcpEntrypoint.prototype.callTool.call(
-      { env } as unknown as CoreMcpEntrypoint,
-      { name: 'set_clip_dismissed', args: { path: 'clips/a.md', dismissed: true } },
-    );
+    const result = await CoreMcpEntrypoint.prototype.callTool.call({ env } as unknown as CoreMcpEntrypoint, {
+      name: 'set_clip_dismissed',
+      args: { path: 'clips/a.md', dismissed: true },
+    });
     expect(result).toEqual({ updated: true, path: 'clips/a.md', dismissed: true });
   });
 
@@ -45,7 +45,7 @@ describe('Core MCP RPC', () => {
       'Service Bindingのrequestをまたいで読む。',
     ].join('\n');
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input);
+      const url = requestUrl(input);
       const method = init?.method ?? 'GET';
       if (url.includes('/app/installations/') && method === 'POST') {
         return jsonResponse({ token: 'token', expires_at: '2099-01-01T00:00:00Z' });
@@ -119,9 +119,7 @@ describe('Core Web RPC', () => {
     });
     await setClipDismissed(env, 'clips/読み終えた記事.md', true, '2026-08-25T00:00:00.000Z');
 
-    const html = await CoreWebEntrypoint.prototype.clipPage.call(
-      { env } as unknown as CoreWebEntrypoint,
-    );
+    const html = await CoreWebEntrypoint.prototype.clipPage.call({ env } as unknown as CoreWebEntrypoint);
 
     expect(html).toContain(
       '<a href="https://example.com/edge" target="_blank" rel="noreferrer">公開境界</a>',
@@ -147,8 +145,11 @@ describe('Core Web RPC', () => {
     });
     const core = { env } as unknown as CoreWebEntrypoint;
 
-    expect(await CoreWebEntrypoint.prototype.dismissClip.call(core, 'clips/読まないと決めた.md'))
-      .toEqual({ updated: true, path: 'clips/読まないと決めた.md', dismissed: true });
+    expect(await CoreWebEntrypoint.prototype.dismissClip.call(core, 'clips/読まないと決めた.md')).toEqual({
+      updated: true,
+      path: 'clips/読まないと決めた.md',
+      dismissed: true,
+    });
     // 台帳に無いパスは、印の付けようがないことをそのまま返す。
     expect(await CoreWebEntrypoint.prototype.dismissClip.call(core, 'clips/無い.md')).toEqual({
       updated: false,
@@ -160,7 +161,7 @@ describe('Core Web RPC', () => {
 describe('list_clips', () => {
   function mockTree(fileNames: string[], options: { fail?: boolean; failD1?: boolean } = {}) {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = new URL(String(input));
+      const url = new URL(requestUrl(input));
       if (url.pathname.includes('/app/installations/')) {
         return jsonResponse({ token: 'installation-token', expires_at: '2099-01-01T00:00:00Z' }, 201);
       }
@@ -171,7 +172,7 @@ describe('list_clips', () => {
           tree: fileNames.map((path) => ({ path, type: 'blob', sha: path })),
         });
       }
-      throw new Error(`unexpected request: ${url}`);
+      throw new Error(`unexpected request: ${url.href}`);
     });
     const brokenClips = {
       prepare() {
@@ -367,7 +368,7 @@ translated_at: "2026-09-01T00:00:00.000Z"
 
 日本語へ置き換えた本文。`;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
+      const url = requestUrl(input);
       if (url.includes('/app/installations/')) {
         return jsonResponse({ token: 'token', expires_at: '2099-01-01T00:00:00Z' });
       }
@@ -396,7 +397,7 @@ translated_at: "2026-09-01T00:00:00.000Z"
 
   it('returns nothing for a clip GitHub does not have', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
+      const url = requestUrl(input);
       if (url.includes('/app/installations/')) {
         return jsonResponse({ token: 'token', expires_at: '2099-01-01T00:00:00Z' });
       }

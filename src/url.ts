@@ -99,6 +99,7 @@ export function extractXPostId(url: URL): string | undefined {
 }
 
 /** Windowsが禁じる文字と制御文字。日本語や記号はここに含まれないため残す。 */
+// oxlint-disable-next-line no-control-regex -- Windowsのファイル名から制御文字を除く。
 const FORBIDDEN_CHARACTERS = /[<>:"/\\|?*\u0000-\u001f\u007f]/gu;
 /** Windowsの予約デバイス名。拡張子が付いていても予約されたままになる。 */
 const RESERVED_DEVICE_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/iu;
@@ -141,10 +142,7 @@ function makeClipFileName(title: string): string {
   // clips/README.mdはフォルダのREADMEに予約し、記事には使わない（ADR 0017、ADR 0032）。
   if (/^readme$/iu.test(name)) name = `${name}-clip`;
 
-  name = truncateToBytes(name, MAX_FILE_NAME_BYTES - CLIP_EXTENSION.length).replace(
-    /[-.\s]+$/gu,
-    '',
-  );
+  name = truncateToBytes(name, MAX_FILE_NAME_BYTES - CLIP_EXTENSION.length).replace(/[-.\s]+$/gu, '');
   return `${name || FALLBACK_FILE_NAME}${CLIP_EXTENSION}`;
 }
 

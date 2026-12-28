@@ -6,30 +6,32 @@ import {
   MAX_CONTENT_CHARS,
   truncateContent,
 } from '../src/fetchers';
-import { htmlResponse, jsonResponse, makeEnv } from './helpers';
+import { requestUrl, requestBody, htmlResponse, jsonResponse, makeEnv } from './helpers';
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('source fetchers', () => {
   it('takes the Qiita title from the front matter, not from the first body heading', async () => {
-    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        [
-          '---',
-          'title: TypeScriptの話',
-          'tags: TypeScript',
-          'author: alice',
-          'slide: false',
-          '---',
-          '# 全体像',
-          '',
-          '本文',
-        ].join('\n'),
-        { status: 200 },
-      ),
-    );
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(
+          [
+            '---',
+            'title: TypeScriptの話',
+            'tags: TypeScript',
+            'author: alice',
+            'slide: false',
+            '---',
+            '# 全体像',
+            '',
+            '本文',
+          ].join('\n'),
+          { status: 200 },
+        ),
+      );
     const result = await fetchContent('https://qiita.com/alice/items/abc', makeEnv());
-    expect(spy.mock.calls[0]?.[0].toString()).toBe('https://qiita.com/alice/items/abc.md');
+    expect(requestUrl(spy.mock.calls[0]?.[0])).toBe('https://qiita.com/alice/items/abc.md');
     expect(result).toMatchObject({ source: 'qiita', title: 'TypeScriptの話', author: 'alice' });
     // 保存時に自前のフロントマターを付けるため、Qiita側のフロントマターは残さない。
     expect(result.markdown).toBe('# 全体像\n\n本文');
@@ -69,7 +71,7 @@ describe('source fetchers', () => {
     );
 
     const result = await fetchContent('https://zenn.dev/alice/articles/abc123def456', makeEnv());
-    expect(spy.mock.calls[0]?.[0].toString()).toBe('https://zenn.dev/api/articles/abc123def456');
+    expect(requestUrl(spy.mock.calls[0]?.[0])).toBe('https://zenn.dev/api/articles/abc123def456');
     expect(result).toMatchObject({
       source: 'zenn',
       title: 'Cloudflareで動かす',
@@ -140,7 +142,7 @@ describe('source fetchers', () => {
       .mockResolvedValue(jsonResponse({ data: { id: '123', text: '本文', author_id: 'u1' } }));
     await fetchContent('https://x.com/alice/status/123', makeEnv());
     expect(spy).toHaveBeenCalledTimes(1);
-    const requested = new URL(String(spy.mock.calls[0]?.[0]));
+    const requested = new URL(requestUrl(spy.mock.calls[0]?.[0]));
     expect(requested.searchParams.get('expansions')?.split(',')).toEqual(
       expect.arrayContaining([
         'author_id',
@@ -263,9 +265,9 @@ describe('source fetchers', () => {
     );
     const result = await fetchContent('https://example.com/article', makeEnv());
     expect(result).toMatchObject({ source: 'web', title: 'General', author: 'Bob' });
-    const requestBody = JSON.parse(String(spy.mock.calls[0]?.[1]?.body));
+    const payload = JSON.parse(requestBody(spy.mock.calls[0]?.[1]));
     // 依存している要件だけを送り、それ以外はFirecrawlの既定に任せる。
-    expect(requestBody).toEqual({
+    expect(payload).toEqual({
       url: 'https://example.com/article',
       formats: ['markdown'],
       onlyMainContent: true,
@@ -329,7 +331,7 @@ describe('source fetchers', () => {
 
   function arxivResponses(absBody: string): (input: RequestInfo | URL) => Response {
     return (input) => {
-      const url = String(input);
+      const url = requestUrl(input);
       if (url === 'https://arxiv.org/abs/2608.18300') {
         return new Response(`<html><head>${ARXIV_ABS_HEAD}</head><body>${absBody}</body></html>`, {
           status: 200,
@@ -352,17 +354,14 @@ describe('source fetchers', () => {
     const requested: string[] = [];
     const respond = arxivResponses(`${ARXIV_ABSTRACT}${link}`);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      requested.push(String(input));
+      requested.push(requestUrl(input));
       return respond(input);
     });
 
     const result = await fetchContent('https://arxiv.org/pdf/2608.18300v1', makeEnv());
 
     // absページのリンクが在庫と版の両方を決める。404を踏んで確かめない。
-    expect(requested).toEqual([
-      'https://arxiv.org/abs/2608.18300',
-      'https://arxiv.org/html/2608.18300v2',
-    ]);
+    expect(requested).toEqual(['https://arxiv.org/abs/2608.18300', 'https://arxiv.org/html/2608.18300v2']);
     expect(result).toMatchObject({
       source: 'arxiv',
       canonicalUrl: 'https://arxiv.org/abs/2608.18300',
@@ -409,7 +408,6 @@ describe('source fetchers', () => {
     });
     expect(result.version).toBeUndefined();
   });
-
 });
 
 /**
@@ -474,7 +472,11 @@ describe('fetchPageHead', () => {
 
   it('resolves a relative og:image against the page it landed on', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      htmlResponse('<meta property="og:image" content="/img/a.png">', 200, 'https://landed.example.com/posts/a'),
+      htmlResponse(
+        '<meta property="og:image" content="/img/a.png">',
+        200,
+        'https://landed.example.com/posts/a',
+      ),
     );
 
     expect(await fetchPageHead('https://example.com/posts/a')).toMatchObject({
@@ -487,9 +489,7 @@ describe('fetchPageHead', () => {
       htmlResponse('<meta property="og:image" content="https://cdn.example.com/a?w=1&amp;h=2">'),
     );
 
-    expect((await fetchPageHead('https://example.com/a')).imageUrl).toBe(
-      'https://cdn.example.com/a?w=1&h=2',
-    );
+    expect((await fetchPageHead('https://example.com/a')).imageUrl).toBe('https://cdn.example.com/a?w=1&h=2');
   });
 
   it('returns nothing when the page has no og:image', async () => {
@@ -531,7 +531,7 @@ describe('loadContent', () => {
   it('classifies the page the redirects landed on, not the URL that was sent', async () => {
     const requested: string[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
+      const url = requestUrl(input);
       requested.push(url);
       if (url === 'https://share.google/tQD') {
         return htmlResponse(
@@ -591,9 +591,7 @@ describe('loadContent', () => {
 
     const result = await fetchContent('https://speakerdeck.com/ikedon/ikani-tsutaeru-ka', makeEnv());
 
-    expect(spy.mock.calls[0]?.[0].toString()).toBe(
-      'https://speakerdeck.com/ikedon/ikani-tsutaeru-ka',
-    );
+    expect(requestUrl(spy.mock.calls[0]?.[0])).toBe('https://speakerdeck.com/ikedon/ikani-tsutaeru-ka');
     expect(result).toMatchObject({
       source: 'speakerdeck',
       canonicalUrl: 'https://speakerdeck.com/ikedon/ikani-tsutaeru-ka',
@@ -650,10 +648,7 @@ describe('loadContent', () => {
       ),
     );
 
-    const result = await fetchContent(
-      'https://www.docswell.com/s/1000ch/ZN7NJ2-ai-collaboration',
-      makeEnv(),
-    );
+    const result = await fetchContent('https://www.docswell.com/s/1000ch/ZN7NJ2-ai-collaboration', makeEnv());
 
     expect(result).toMatchObject({
       source: 'docswell',

@@ -23,5 +23,13 @@ export default defineConfig({
   ],
   test: {
     include: ['test/**/*.test.ts'],
+    setupFiles: ['./test/offline.ts'],
+    coverage: {
+      provider: 'istanbul',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.d.ts', 'src/types.ts'],
+      reporter: ['text', 'json-summary', 'html'],
+      thresholds: { lines: 90, statements: 90, functions: 90, branches: 80 },
+    },
   },
 });

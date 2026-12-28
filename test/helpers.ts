@@ -55,6 +55,16 @@ export function makeEnv(overrides: Partial<Env> = {}): Env {
   };
 }
 
+export function requestUrl(input: RequestInfo | URL | undefined): string {
+  if (input === undefined) throw new Error('expected a fetch call');
+  return input instanceof Request ? input.url : String(input);
+}
+
+export function requestBody(init?: RequestInit): string {
+  if (typeof init?.body !== 'string') throw new Error('expected a string request body');
+  return init.body;
+}
+
 export function jsonResponse(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {
     status,
@@ -134,7 +144,10 @@ export async function generateGitHubAppKeyPair(): Promise<{
   const der = new Uint8Array(exported);
   let binary = '';
   for (const byte of der) binary += String.fromCharCode(byte);
-  const base64 = btoa(binary).match(/.{1,64}/g)?.join('\n') ?? '';
+  const base64 =
+    btoa(binary)
+      .match(/.{1,64}/g)
+      ?.join('\n') ?? '';
   return {
     privateKeyPem: `-----BEGIN PRIVATE KEY-----\n${base64}\n-----END PRIVATE KEY-----`,
     publicKey: pair.publicKey,
@@ -181,12 +194,7 @@ export async function signedSlackRequest(
   payload: unknown,
   signingSecret = 'test-signing-secret',
 ): Promise<Request> {
-  return signedSlackPost(
-    SLACK_EVENTS_PATH,
-    JSON.stringify(payload),
-    'application/json',
-    signingSecret,
-  );
+  return signedSlackPost(SLACK_EVENTS_PATH, JSON.stringify(payload), 'application/json', signingSecret);
 }
 
 /** インタラクティブpayloadはJSONではなく`payload=`のform urlencodedで届く。 */

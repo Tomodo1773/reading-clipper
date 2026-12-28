@@ -17,11 +17,7 @@ const entry = (overrides: Partial<PageClip> = {}): PageClip => ({
  * 新しい順に`count`件。`clipped_at`をずらして並びを固定する。
  * `path`は台帳の主キーなので、`name`を変えて重複しない組を作る。
  */
-const entries = (
-  count: number,
-  overrides: Partial<PageClip> = {},
-  name = '記事',
-): PageClip[] =>
+const entries = (count: number, overrides: Partial<PageClip> = {}, name = '記事'): PageClip[] =>
   Array.from({ length: count }, (_, index) =>
     entry({
       path: `clips/${name}${index}.md`,
@@ -50,18 +46,14 @@ describe('renderClipPage', () => {
   it('keeps the saved body in the same tab so an installed app stays put', () => {
     const html = renderClipPage([entry()], page);
 
-    expect(html).toContain(
-      '<a href="/clips/read?path=clips%2FWorker%20%E8%A8%AD%E8%A8%88.md">読む</a>',
-    );
+    expect(html).toContain('<a href="/clips/read?path=clips%2FWorker%20%E8%A8%AD%E8%A8%88.md">読む</a>');
   });
 
   it('announces the favicon and installable app metadata', () => {
     const html = renderClipPage([], page);
 
     expect(html).toContain('<meta name="theme-color" content="#dceee7">');
-    expect(html).toContain(
-      '<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">',
-    );
+    expect(html).toContain('<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">');
     expect(html).toContain(
       '<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" sizes="180x180">',
     );
@@ -74,9 +66,7 @@ describe('renderClipPage', () => {
     const html = renderClipPage([entry()], page);
 
     expect(html).toContain('<form class="dismiss-form" method="post" action="/clips/dismiss">');
-    expect(html).toContain(
-      '<input type="hidden" name="path" value="clips/Worker 設計.md">',
-    );
+    expect(html).toContain('<input type="hidden" name="path" value="clips/Worker 設計.md">');
     expect(html).toContain('aria-label="「Worker [設計]」を片付ける">片付ける</button>');
   });
 

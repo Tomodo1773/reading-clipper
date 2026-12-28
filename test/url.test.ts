@@ -15,19 +15,15 @@ describe('URL handling', () => {
     expect(zenn.toString()).toBe('https://zenn.dev/alice/articles/abc123def456');
     expect(classifyUrl(zenn)).toBe('zenn');
 
-    expect(
-      canonicalizeUrl('https://x.com/user/status/123/photo/1?ref=share').toString(),
-    ).toBe('https://x.com/i/web/status/123');
-    expect(canonicalizeUrl('http://example.com/a#part').toString()).toBe(
-      'http://example.com/a',
+    expect(canonicalizeUrl('https://x.com/user/status/123/photo/1?ref=share').toString()).toBe(
+      'https://x.com/i/web/status/123',
     );
+    expect(canonicalizeUrl('http://example.com/a#part').toString()).toBe('http://example.com/a');
   });
 
   it('treats only Zenn articles as a Zenn source', () => {
     // publicationの記事もユーザーの記事と同じ `/{name}/articles/{slug}` になる。
-    expect(classifyUrl(canonicalizeUrl('https://zenn.dev/estie/articles/64b80da2fbf175'))).toBe(
-      'zenn',
-    );
+    expect(classifyUrl(canonicalizeUrl('https://zenn.dev/estie/articles/64b80da2fbf175'))).toBe('zenn');
     expect(canonicalizeUrl('https://zenn.dev/alice/articles/abc123def456.md').toString()).toBe(
       'https://zenn.dev/alice/articles/abc123def456',
     );
@@ -169,14 +165,11 @@ describe('clipNameMatches', () => {
   const kunpe =
     'clips/AIに会社の地図を持たせたら、3年目社員のように働き始めた-〜精度とトークン効率を上げるオントロジーの実践〜｜kunpe-(ymdpharm).md';
   const hatamasa = 'clips/会議でメンバーが黙るのは、当事者意識の問題ではない｜hatamasa.md';
-  const tanstack =
-    'clips/TanStack-Start-+-Hono-+-oRPC-+-Cloudflare-Workersで社内ERPを作った設計と学び.md';
+  const tanstack = 'clips/TanStack-Start-+-Hono-+-oRPC-+-Cloudflare-Workersで社内ERPを作った設計と学び.md';
 
   it('matches a title whose ASCII separator the file name had to drop', () => {
     // `makeClipFileName`が`|`を空白へ落として`-`へ畳むため、本物の題名とは記号が違う。
-    expect(clipNameMatches(mercari, 'AI-Native な開発の実践に向けて | メルカリエンジニアリング')).toBe(
-      true,
-    );
+    expect(clipNameMatches(mercari, 'AI-Native な開発の実践に向けて | メルカリエンジニアリング')).toBe(true);
   });
 
   it('matches across the wave dash and the full-width pipe, which NFKC alone leaves apart', () => {

@@ -8,6 +8,8 @@ import { resetGitHubTokenCache } from '../src/github';
 import type { TranslateJob } from '../src/types';
 import { base64ToUtf8, utf8ToBase64 } from '../src/utils';
 import {
+  requestUrl,
+  requestBody,
   generatePrivateKeyPem,
   htmlResponse,
   jsonResponse,
@@ -18,7 +20,6 @@ import {
 
 const RECEIVED_AT = '2026-08-15T00:00:00.000Z';
 const LOADED_REF_1 = '00000000-0000-4000-8000-000000000001';
-const LOADED_REF_2 = '00000000-0000-4000-8000-000000000002';
 const CLIP_REF_1 = '00000000-0000-4000-8000-000000000001';
 const ARTICLE = '---\ntitle: Worker設計\nauthor: alice\n---\n## 概要\n\nQueueで重い処理を分離する。';
 
@@ -30,7 +31,8 @@ beforeEach(async () => {
   privateKeyPem = await generatePrivateKeyPem();
   let ref = 0;
   vi.spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++ref).padStart(12, '0')}` as `${string}-${string}-${string}-${string}-${string}`,
+    () =>
+      `00000000-0000-4000-8000-${String(++ref).padStart(12, '0')}` as `${string}-${string}-${string}-${string}-${string}`,
   );
 });
 
@@ -72,7 +74,7 @@ function mockWorld(
   };
   let modelCall = 0;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = String(input);
+    const url = requestUrl(input);
     const method = init?.method ?? 'GET';
     const extra = extraRoutes(url, method);
     if (extra) return extra;
@@ -86,7 +88,7 @@ function mockWorld(
       return new Response(ARTICLE, { status: 200 });
     }
     if (url.includes(':generateContent')) {
-      recorded.modelBodies.push(JSON.parse(String(init?.body)));
+      recorded.modelBodies.push(JSON.parse(requestBody(init)));
       const reply = modelReplies[modelCall];
       modelCall += 1;
       if (!reply) throw new Error(`unexpected model call #${modelCall}`);
@@ -96,7 +98,7 @@ function mockWorld(
       return jsonResponse({ message: 'Not Found' }, 404);
     }
     if (url.includes('/repos/example/clips/contents/') && method === 'PUT') {
-      const body = JSON.parse(String(init?.body));
+      const body = JSON.parse(requestBody(init));
       recorded.savedPath = decodeURIComponent(url.split('/contents/')[1] ?? '');
       recorded.savedMarkdown = base64ToUtf8(body.content);
       recorded.savedSha = body.sha ?? '';
@@ -107,7 +109,7 @@ function mockWorld(
     }
     if (url.includes('/repos/example/clips/contents/') && method === 'DELETE') {
       recorded.deletedPath = decodeURIComponent(url.split('/contents/')[1] ?? '');
-      recorded.deletedSha = JSON.parse(String(init?.body)).sha;
+      recorded.deletedSha = JSON.parse(requestBody(init)).sha;
       return jsonResponse({ commit: { sha: 'delete-commit' } });
     }
     throw new Error(`unexpected request: ${method} ${url}`);
@@ -226,9 +228,7 @@ describe('chat turn', () => {
     expect(turn.saved).toEqual([{ path: 'clips/Worker設計.md', title: 'Worker設計' }]);
 
     // 保存できたクリップは台帳にも入る。入らないと週次ダイジェストに永久に出てこない（ADR 0010）。
-    expect(
-      await testEnv.CLIPS.prepare('SELECT path, url FROM clips').first(),
-    ).toEqual({
+    expect(await testEnv.CLIPS.prepare('SELECT path, url FROM clips').first()).toEqual({
       path: 'clips/Worker設計.md',
       url: 'https://qiita.com/alice/items/abc',
     });
@@ -391,9 +391,9 @@ describe('chat turn', () => {
     expect(recorded.savedPath).toBe('clips/Worker設計.md');
     expect(toolOutput(turn.appended, 'save_loaded')).toMatchObject({ saved: true });
     // 台帳も1行のまま。保存し直しは新しいクリップではない。
-    expect(
-      await testEnv.CLIPS.prepare('SELECT COUNT(*) AS n FROM clips').first<{ n: number }>(),
-    ).toEqual({ n: 1 });
+    expect(await testEnv.CLIPS.prepare('SELECT COUNT(*) AS n FROM clips').first<{ n: number }>()).toEqual({
+      n: 1,
+    });
   });
 
   /**
@@ -452,9 +452,7 @@ describe('chat turn', () => {
 
     // 落とすと次のリクエストが400になるため、履歴に残っている必要がある（ADR 0008）。
     // Durable Objectへ入るのはJSONなので、往復させてから確かめる。
-    const stored = first.appended.map(
-      (message) => JSON.parse(JSON.stringify(message)) as ModelMessage,
-    );
+    const stored = first.appended.map((message) => JSON.parse(JSON.stringify(message)) as ModelMessage);
     const assistantParts = stored[1]?.content as
       | Array<{ type: string; providerOptions?: Record<string, unknown> }>
       | undefined;
@@ -572,9 +570,7 @@ describe('chat turn', () => {
     });
 
     // Durable Objectへ入るのはJSON。往復させてから次のターンへ渡す。
-    const stored = first.appended.map(
-      (message) => JSON.parse(JSON.stringify(message)) as ModelMessage,
-    );
+    const stored = first.appended.map((message) => JSON.parse(JSON.stringify(message)) as ModelMessage);
 
     const recorded = mockWorld([modelResponse([{ text: 'ええ、さっき調べたとおりよ。' }])]);
     await runChatTurn({
@@ -607,48 +603,49 @@ describe('chat turn', () => {
   /** AI SDKの内部再試行は2秒→4秒。使い切るまで待つため、この1件だけ延ばす。 */
   const RETRY_TIMEOUT_MS = 20_000;
 
-  it('classifies a quota failure as chat even after the SDK exhausts its own retries', async () => {
-    // 429は再試行対象なのでAI SDKが2回やり直し、3回目でAPICallErrorではなくRetryErrorを投げる。
-    // 包みを剥がさないとstageがvalidationに化け、429と500の区別も消える（ADR 0008）。
-    let modelCalls = 0;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      if (!String(input).includes(':generateContent')) {
-        throw new Error(`unexpected request: ${String(input)}`);
-      }
-      modelCalls += 1;
-      return jsonResponse(
-        { error: { code: 429, message: 'You exceeded your current quota' } },
-        429,
+  it(
+    'classifies a quota failure as chat even after the SDK exhausts its own retries',
+    async () => {
+      // 429は再試行対象なのでAI SDKが2回やり直し、3回目でAPICallErrorではなくRetryErrorを投げる。
+      // 包みを剥がさないとstageがvalidationに化け、429と500の区別も消える（ADR 0008）。
+      let modelCalls = 0;
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if (!requestUrl(input).includes(':generateContent')) {
+          throw new Error(`unexpected request: ${requestUrl(input)}`);
+        }
+        modelCalls += 1;
+        return jsonResponse({ error: { code: 429, message: 'You exceeded your current quota' } }, 429);
+      });
+
+      const error = await runChatTurn({
+        env: makeEnv({ GITHUB_APP_PRIVATE_KEY: privateKeyPem }),
+        history: [],
+        userText: 'Honoの最新バージョンっていくつ？',
+        receivedAt: RECEIVED_AT,
+      }).then(
+        () => undefined,
+        (thrown: unknown) => thrown,
       );
-    });
 
-    const error = await runChatTurn({
-      env: makeEnv({ GITHUB_APP_PRIVATE_KEY: privateKeyPem }),
-      history: [],
-      userText: 'Honoの最新バージョンっていくつ？',
-      receivedAt: RECEIVED_AT,
-    }).then(
-      () => undefined,
-      (thrown: unknown) => thrown,
-    );
-
-    expect(modelCalls).toBe(3);
-    expect(error).toBeInstanceOf(ClipError);
-    const clipError = error as ClipError;
-    expect(clipError.stage).toBe('chat');
-    expect(clipError.status).toBe(429);
-    expect(clipError.retryable).toBe(true);
-    // ゲートウェイが返した理由はログに残す。
-    expect(clipError.message).toContain('You exceeded your current quota');
-  }, RETRY_TIMEOUT_MS);
+      expect(modelCalls).toBe(3);
+      expect(error).toBeInstanceOf(ClipError);
+      const clipError = error as ClipError;
+      expect(clipError.stage).toBe('chat');
+      expect(clipError.status).toBe(429);
+      expect(clipError.retryable).toBe(true);
+      // ゲートウェイが返した理由はログに残す。
+      expect(clipError.message).toContain('You exceeded your current quota');
+    },
+    RETRY_TIMEOUT_MS,
+  );
 
   it('reports a permanent fetch failure as tool data instead of saving', async () => {
     let putCalled = false;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input);
+      const url = requestUrl(input);
       const method = init?.method ?? 'GET';
       if (url.includes(':generateContent')) {
-        const body = JSON.parse(String(init?.body));
+        const body = JSON.parse(requestBody(init));
         const hasToolResult = JSON.stringify(body).includes('functionResponse');
         return hasToolResult
           ? modelResponse([{ text: '中身が取れなかったわ。今回は何も残していないわよ。' }])
@@ -961,7 +958,7 @@ describe('deleting a clip', () => {
   }
 
   const countClips = async (): Promise<number> =>
-    ((await testEnv.CLIPS.prepare('SELECT COUNT(*) AS n FROM clips').first<{ n: number }>())?.n ?? -1);
+    (await testEnv.CLIPS.prepare('SELECT COUNT(*) AS n FROM clips').first<{ n: number }>())?.n ?? -1;
 
   it('searches first, then deletes the file and the ledger row', async () => {
     await seedClip();
@@ -1027,16 +1024,19 @@ describe('deleting a clip', () => {
   it('still clears the ledger row when the file is already gone from GitHub', async () => {
     await seedClip();
     // Code Searchの索引だけに残っており、delete側のGETでは既に404になる。
-    const recorded = mockWorld([
-      findCallReply('中身の無い'),
-      deleteCallReply(1),
-      modelResponse([{ text: 'ファイルはもう無かったわ。記録は消しておいた。' }]),
-    ], (url, method) => {
-      const searched = searchFindsClip(url, method);
-      if (searched) return searched;
-      if (!url.includes('/repos/example/clips/contents/') || method !== 'GET') return undefined;
-      return jsonResponse({ message: 'Not Found' }, 404);
-    });
+    const recorded = mockWorld(
+      [
+        findCallReply('中身の無い'),
+        deleteCallReply(1),
+        modelResponse([{ text: 'ファイルはもう無かったわ。記録は消しておいた。' }]),
+      ],
+      (url, method) => {
+        const searched = searchFindsClip(url, method);
+        if (searched) return searched;
+        if (!url.includes('/repos/example/clips/contents/') || method !== 'GET') return undefined;
+        return jsonResponse({ message: 'Not Found' }, 404);
+      },
+    );
 
     const turn = await runChatTurn({
       env: makeEnv({ GITHUB_APP_PRIVATE_KEY: privateKeyPem }),

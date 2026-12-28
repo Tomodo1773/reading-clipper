@@ -23,7 +23,9 @@ describe('clipExcerpt', () => {
   it('drops a front matter block that the body itself starts with', () => {
     // Qiitaのクリップは原稿ごと保存されており、本文が`---`で始まる。
     // 区切りだけ落とすと`title:`や`tags:`が抜粋の先頭に居座る。
-    const excerpt = clipExcerpt('---\ntitle: 本文側の題名\ntags: セマンティックWeb\n---\n\n# 全体像\n\n用語を整理する。');
+    const excerpt = clipExcerpt(
+      '---\ntitle: 本文側の題名\ntags: セマンティックWeb\n---\n\n# 全体像\n\n用語を整理する。',
+    );
 
     expect(excerpt).toBe('全体像 用語を整理する。');
   });
@@ -51,7 +53,10 @@ describe('clipExcerpt with the article title', () => {
   it('drops a leading heading that just repeats the title', () => {
     // XとZennのクリップは本文が`# タイトル`で始まる。タイトルは同じ行に出ているので、
     // 落とさないと抜粋100文字がまるごと再掲になる。
-    const excerpt = clipExcerpt('# 昨日更新されたXのアルゴリズム\n\niwashi @iwashi86\n\n本文。', '昨日更新されたXのアルゴリズム');
+    const excerpt = clipExcerpt(
+      '# 昨日更新されたXのアルゴリズム\n\niwashi @iwashi86\n\n本文。',
+      '昨日更新されたXのアルゴリズム',
+    );
 
     expect(excerpt).toBe('iwashi @iwashi86 本文。');
   });

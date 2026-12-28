@@ -56,11 +56,7 @@ function searchSnippet(value: string | undefined): string | undefined {
  * 候補へ台帳の注釈を足す。台帳が落ちても候補そのものは返す（ADR 0020）。
  * D1は母集団ではないので、行が無いことを候補から落とす理由にしない。
  */
-async function annotateClips(
-  env: Env,
-  tool: string,
-  paths: string[],
-): Promise<Map<string, FoundClip>> {
+async function annotateClips(env: Env, tool: string, paths: string[]): Promise<Map<string, FoundClip>> {
   try {
     return await selectClipsByPath(env, paths);
   } catch (error) {
@@ -89,9 +85,7 @@ async function toFoundClips(env: Env, ownerId: string, candidates: ClipCandidate
     ...candidate,
     title: clipTitle({ path: candidate.path, title: candidate.annotation?.title ?? null }),
   }));
-  const refs = await state.putClips(
-    clips.map(({ path, title }): ClipRefPayload => ({ path, title })),
-  );
+  const refs = await state.putClips(clips.map(({ path, title }): ClipRefPayload => ({ path, title })));
   return clips.map((clip, index) => ({
     // `putClips`は渡した数だけ順番どおりに返す。
     clip_ref: refs[index] as string,
@@ -144,11 +138,7 @@ function refFailure(ref: string) {
   return { ref, ref_error: 'unknown_ref' as const };
 }
 
-export async function loadContentTool(
-  env: Env,
-  ownerId: string,
-  rawArgs: unknown,
-) {
+export async function loadContentTool(env: Env, ownerId: string, rawArgs: unknown) {
   const { url } = coreToolSchemas.load_content.parse(rawArgs);
   const state = env.TOOL_STATE.get(env.TOOL_STATE.idFromName(ownerId));
   try {
@@ -172,8 +162,7 @@ export async function loadContentTool(
 }
 
 export async function saveLoadedTool(env: Env, ownerId: string, receivedAt: string, rawArgs: unknown) {
-  const { loaded_ref: ref, body_language: bodyLanguage } =
-    coreToolSchemas.save_loaded.parse(rawArgs);
+  const { loaded_ref: ref, body_language: bodyLanguage } = coreToolSchemas.save_loaded.parse(rawArgs);
   const state = env.TOOL_STATE.get(env.TOOL_STATE.idFromName(ownerId));
   const content = await state.resolveLoaded(ref);
   if (!content) return { saved: false as const, ...refFailure(ref) };
@@ -198,7 +187,11 @@ export async function findClipsTool(env: Env, ownerId: string, rawArgs: unknown)
   const { query } = coreToolSchemas.find_clips.parse(rawArgs);
   try {
     const matches = await searchGitHubCode(env, query);
-    const annotations = await annotateClips(env, 'find_clips', matches.map((match) => match.path));
+    const annotations = await annotateClips(
+      env,
+      'find_clips',
+      matches.map((match) => match.path),
+    );
     const found = await toFoundClips(
       env,
       ownerId,
@@ -248,10 +241,7 @@ export async function listClipsTool(env: Env, ownerId: string, rawArgs: unknown)
   // 片付けの印は台帳の行にしか付かないので、行が無いクリップは片付けていない側に入る。
   const matched = titled
     .map((path) => ({ path, annotation: annotations.get(path) }))
-    .filter(
-      ({ annotation }) =>
-        dismissed === undefined || Boolean(annotation?.dismissedAt) === dismissed,
-    );
+    .filter(({ annotation }) => dismissed === undefined || Boolean(annotation?.dismissedAt) === dismissed);
   const candidates = matched.sort(byRecency).slice(0, limit);
   return { found: await toFoundClips(env, ownerId, candidates), matched: matched.length };
 }

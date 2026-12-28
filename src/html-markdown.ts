@@ -28,8 +28,8 @@ export interface HtmlElement {
  * `codeBlock`のように引数だけで決まる組み立ては、下の平の関数として公開する。
  */
 export interface RenderContext {
-  renderInline(nodes: HtmlNode[]): string;
-  renderBlocks(nodes: HtmlNode[]): string;
+  renderInline: (nodes: HtmlNode[]) => string;
+  renderBlocks: (nodes: HtmlNode[]) => string;
 }
 
 export type RenderRule = (element: HtmlElement, context: RenderContext) => string | undefined;
@@ -50,14 +50,49 @@ export interface HtmlToMarkdownOptions {
 }
 
 const VOID_TAGS = new Set([
-  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source',
-  'track', 'wbr',
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'link',
+  'meta',
+  'param',
+  'source',
+  'track',
+  'wbr',
 ]);
 
 const BLOCK_TAGS = new Set([
-  'address', 'article', 'aside', 'blockquote', 'details', 'div', 'dl', 'figure', 'figcaption',
-  'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'main', 'nav', 'ol', 'p', 'pre',
-  'section', 'table', 'ul',
+  'address',
+  'article',
+  'aside',
+  'blockquote',
+  'details',
+  'div',
+  'dl',
+  'figure',
+  'figcaption',
+  'footer',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'header',
+  'hr',
+  'main',
+  'nav',
+  'ol',
+  'p',
+  'pre',
+  'section',
+  'table',
+  'ul',
 ]);
 
 const TAG_PATTERN =
@@ -176,9 +211,7 @@ export function prefixLines(value: string, prefix: string): string {
  * 解析（`parseHtml`）を中に含めないのは、本文のかたまりだけを選んでから渡す使い方が
  * あるため（arXivは左のTOCサイドバーを木の段階で捨てる）。
  */
-export function createHtmlToMarkdown(
-  options: HtmlToMarkdownOptions = {},
-): (nodes: HtmlNode[]) => string {
+export function createHtmlToMarkdown(options: HtmlToMarkdownOptions = {}): (nodes: HtmlNode[]) => string {
   const { baseUrl, rules } = options;
 
   const resolveUrl = (value: string): string => {
@@ -249,7 +282,9 @@ export function createHtmlToMarkdown(
 
   /** `<br>` の前後に残るHTML由来の空白を落として、Markdownの改行として読めるようにする。 */
   function renderParagraph(nodes: HtmlNode[]): string {
-    return renderInline(nodes).replace(/[ \t]*\n[ \t]*/g, '\n').trim();
+    return renderInline(nodes)
+      .replace(/[ \t]*\n[ \t]*/g, '\n')
+      .trim();
   }
 
   function renderList(element: HtmlElement, ordered: boolean): string {
@@ -271,7 +306,12 @@ export function createHtmlToMarkdown(
       row.children
         .filter(isElement)
         .filter((cell) => cell.tag === 'th' || cell.tag === 'td')
-        .map((cell) => renderInline(cell.children).replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|').trim()),
+        .map((cell) =>
+          renderInline(cell.children)
+            .replace(/\s*\n\s*/g, ' ')
+            .replace(/\|/g, '\\|')
+            .trim(),
+        ),
     );
     const [header, ...body] = rows;
     if (!header?.length) return '';

@@ -81,7 +81,5 @@ export function findOgImage(html: string, pageUrl: string): string | undefined {
   const tag = readMetaTags(html).find((meta) => OG_IMAGE_KEYS.has(meta.key));
   if (!tag) return undefined;
   const resolved = new URL(tag.content, pageUrl);
-  return resolved.protocol === 'https:' || resolved.protocol === 'http:'
-    ? resolved.toString()
-    : undefined;
+  return resolved.protocol === 'https:' || resolved.protocol === 'http:' ? resolved.toString() : undefined;
 }

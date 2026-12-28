@@ -7,6 +7,8 @@ import { handleTranslateMessage, queueTranslation, splitForTranslation } from '.
 import type { Env, TranslateJob } from '../src/types';
 import { base64ToUtf8, utf8ToBase64 } from '../src/utils';
 import {
+  requestUrl,
+  requestBody,
   generatePrivateKeyPem,
   jsonResponse,
   makeEnv,
@@ -59,10 +61,7 @@ interface Recorded {
  * GitHubの1ファイルとモデルだけを差し替える。フロントマターの読み書きも新着一覧の
  * 作り直しも実物のコードを通す。
  */
-function mockWorld(
-  file: { content: string; sha: string } | undefined,
-  modelReplies: Response[],
-): Recorded {
+function mockWorld(file: { content: string; sha: string } | undefined, modelReplies: Response[]): Recorded {
   const recorded: Recorded = {
     modelCalls: 0,
     modelUrls: [],
@@ -70,7 +69,7 @@ function mockWorld(
     savedSha: '',
   };
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = String(input);
+    const url = requestUrl(input);
     const method = init?.method ?? 'GET';
     if (url.includes('/app/installations/') && method === 'POST') {
       return jsonResponse({ token: 'installation-token', expires_at: '2099-01-01T00:00:00Z' });
@@ -95,7 +94,7 @@ function mockWorld(
       return jsonResponse({ message: 'Not Found' }, 404);
     }
     if (url.includes('/contents/') && method === 'PUT') {
-      const body = JSON.parse(String(init?.body));
+      const body = JSON.parse(requestBody(init));
       recorded.savedMarkdown = base64ToUtf8(body.content);
       recorded.savedSha = body.sha ?? '';
       return jsonResponse(
@@ -182,9 +181,7 @@ describe('splitting for translation', () => {
     expect(chunks.length).toBeGreaterThan(1);
     for (const chunk of chunks) expect(chunk.length).toBeLessThanOrEqual(20_000);
     // 落とさず、順序も変えない。
-    expect(chunks.join('\n\n').replace(/\s+/g, ' ').trim()).toBe(
-      body.replace(/\s+/g, ' ').trim(),
-    );
+    expect(chunks.join('\n\n').replace(/\s+/g, ' ').trim()).toBe(body.replace(/\s+/g, ' ').trim());
   });
 
   it('never splits inside a fenced code block', () => {
@@ -214,10 +211,7 @@ describe('queue routing', () => {
     ]);
     const delivered = deliver({ version: 1, path: CLIP_PATH, sha: CLIP_SHA });
 
-    await worker.queue(
-      batch('reading-clipper-translations', delivered.message),
-      translateEnv(),
-    );
+    await worker.queue(batch('reading-clipper-translations', delivered.message), translateEnv());
 
     expect(recorded.modelCalls).toBe(1);
     expect(recorded.savedMarkdown).toContain('translated_at: "');
@@ -276,9 +270,7 @@ describe('translating a saved clip', () => {
     expect(recorded.savedMarkdown).not.toContain('Queues decouple slow work from the reply.');
 
     // 一覧に出る抜粋だけを訳文から作り直す。題名は原題のまま（ADR 0027）。
-    const row = await testEnv.CLIPS.prepare(
-      'SELECT title, excerpt FROM clips WHERE path = ?',
-    )
+    const row = await testEnv.CLIPS.prepare('SELECT title, excerpt FROM clips WHERE path = ?')
       .bind(CLIP_PATH)
       .first<{ title: string; excerpt: string }>();
     expect(row?.title).toBe('Deep Dive');

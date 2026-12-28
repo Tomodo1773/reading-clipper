@@ -1,4 +1,5 @@
 import { createExecutionContext } from 'cloudflare:test';
+import type { CoreMcpEntrypoint } from '../src/core-rpc';
 import { describe, expect, it, vi } from 'vitest';
 import mcpEdge, { isAllowedIdentity, type McpEdgeEnv } from '../src/mcp-edge';
 
@@ -7,7 +8,7 @@ const EMAIL = 'owner@example.com';
 const HOST = 'mcp.example.com';
 
 function edgeEnv(overrides: Partial<McpEdgeEnv> = {}) {
-  const callTool = vi.fn(async (_call: { name?: string }) => ({ found: [] }));
+  const callTool = vi.fn<CoreMcpEntrypoint['callTool']>(async () => ({ found: [] }));
   return {
     env: {
       CORE: { callTool } as unknown as McpEdgeEnv['CORE'],
@@ -36,7 +37,7 @@ function executionContext(access?: CloudflareAccessContext): ExecutionContext {
   return ctx;
 }
 
-function request(body: unknown, headers: HeadersInit = {}): Request {
+function request(body: unknown, headers: Record<string, string> = {}): Request {
   return new Request(`https://${HOST}/mcp`, {
     method: 'POST',
     headers: {
@@ -126,7 +127,10 @@ describe('MCP Edge protocol', () => {
     );
     const body = await response.text();
     const data = body.startsWith('event:')
-      ? body.split('\n').find((line) => line.startsWith('data: '))?.slice(6)
+      ? body
+          .split('\n')
+          .find((line) => line.startsWith('data: '))
+          ?.slice(6)
       : body;
     const payload = JSON.parse(data ?? '') as { result?: { tools?: Array<{ name: string }> } };
 

@@ -58,7 +58,7 @@ export function dismissButton(path: string, label: string = DISMISS_LABEL): Butt
 }
 
 function truncate(value: string, max: number): string {
-  const characters = [...value];
+  const characters = Array.from(value);
   return characters.length <= max ? value : `${characters.slice(0, max - 1).join('')}…`;
 }
 
@@ -104,10 +104,7 @@ function clipPaths(blocks: AnyMessageBlock[]): Map<string, string> {
  * 残すブロックはSlackのpayloadに入っているものをそのまま使い、作り直さない。
  * D1から作り直すと、ボタンを1回押すたびに残り全件のサムネイルを取り直すことになる。
  */
-export function keepAliveClips(
-  blocks: AnyMessageBlock[],
-  alive: ReadonlySet<string>,
-): AnyMessageBlock[] {
+export function keepAliveClips(blocks: AnyMessageBlock[], alive: ReadonlySet<string>): AnyMessageBlock[] {
   const paths = clipPaths(blocks);
   return blocks.filter((block) => {
     const id = groupId(block);

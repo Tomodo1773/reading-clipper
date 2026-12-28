@@ -103,7 +103,7 @@ export async function updateClipExcerpt(env: Env, path: string, excerpt: string)
 }
 
 function placeholders(count: number): string {
-  return new Array(count).fill('?').join(', ');
+  return Array.from({ length: count }, () => '?').join(', ');
 }
 
 /**
@@ -153,9 +153,7 @@ export async function selectAllClips(env: Env): Promise<PageClip[]> {
  */
 export async function markDigestShown(env: Env, paths: string[], shownAt: string): Promise<void> {
   if (paths.length === 0) return;
-  await env.CLIPS.prepare(
-    `UPDATE clips SET last_shown_at = ? WHERE path IN (${placeholders(paths.length)})`,
-  )
+  await env.CLIPS.prepare(`UPDATE clips SET last_shown_at = ? WHERE path IN (${placeholders(paths.length)})`)
     .bind(shownAt, ...paths)
     .run();
 }
@@ -195,10 +193,7 @@ export async function setClipDismissed(
  * 母集団と検索はGitHubが担う。D1に行が無いクリップも検索結果から落とさないため、
  * 返り値はMapにして「注釈なし」と「片付けていない」を呼び出し側が区別できるようにする。
  */
-export async function selectClipsByPath(
-  env: Env,
-  paths: string[],
-): Promise<Map<string, FoundClip>> {
+export async function selectClipsByPath(env: Env, paths: string[]): Promise<Map<string, FoundClip>> {
   if (paths.length === 0) return new Map();
   const { results } = await env.CLIPS.prepare(
     `SELECT path, title, url, clipped_at AS clippedAt, dismissed_at AS dismissedAt
