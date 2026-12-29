@@ -119,6 +119,9 @@ sfw pnpm verify    # check、カバレッジ、dry-run、結合、ブラウザ
 | 純粋関数を意図的に壊してテストの検出力を確認 | `sfw pnpm test:mutation` |
 
 PRでは上記の検証とactionlintを実行し、変異検査は週次・手動実行時に追加する。
+PRのWorkerテストでは、変更した実行可能行のうちVitestで通った割合と未実行行をジョブのサマリーに出す。
+80%未満でも警告のみ。全体のカバレッジ下限は引き続き必須。手元では `sfw pnpm test:coverage` の後に
+`node scripts/diff-coverage.mjs origin/main` で追跡中の変更を確認できる。
 カバレッジは `coverage/`、画面と失敗時のトレースは `test-results/` に出力し、CIでは7日間保存する。
 実サービスとローカルの違いは[ADR 0042](docs/adr/0042-offline-verification.md)を参照。
 

@@ -40,6 +40,13 @@
 | `src/errors.ts` | `ClipError` と `ProcessingStage`。失敗をどの段階のものとして扱うかと、Queueでの後始末（会話・翻訳で共通） |
 | `src/excerpt.ts` / `src/html.ts` | Worker側とNode側（バックフィル）の両方から呼びます。同じ入力から必ず同じ結果を出す必要があるため、**何もimportしない**制約があります |
 
+## 変更に合わせた検証
+
+- 機能追加では、新しい振る舞いを検証するテストを追加・更新します。既存テストで十分なら、どのテストで確認できるかをPRに書きます。
+- 不具合修正では、まず修正前に失敗する再現テストを書き、修正後に通ることを確認します。
+- 外部APIを追加するときは、ローカルで通る経路に必要な応答を `scripts/local/fakes.ts` に追加し、本番の認証情報や実通信なしで検証できる状態を保ちます。
+- 新しい処理経路は `scripts/local/scenarios.ts` の結合テスト、画面操作は `e2e/` のブラウザテストを検討します。既存のシナリオで確認できる場合は重複させません。
+
 ## 開発
 
 package managerはpnpmで、versionは `package.json` の `packageManager` で固定しています。CI側に別途versionを書かないでください。
