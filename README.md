@@ -101,7 +101,7 @@ pnpm dev
 ```powershell
 sfw pnpm exec playwright install chromium --only-shell
 sfw pnpm check     # 型・整形・Lint・設計制約
-sfw pnpm verify    # check、カバレッジ、dry-run、結合、ブラウザ
+sfw pnpm verify    # check、テスト、dry-run、結合、ブラウザ
 ```
 
 一覧を手で確認するときは `pnpm dev:local` を起動して [ローカルの一覧](http://127.0.0.1:8788/clips)
@@ -111,18 +111,13 @@ sfw pnpm verify    # check、カバレッジ、dry-run、結合、ブラウザ
 | 個別の検証 | コマンド |
 | --- | --- |
 | 整形を適用 | `sfw pnpm format` |
-| Workerテスト、カバレッジ付き | `sfw pnpm test`、`sfw pnpm test:coverage` |
+| Workerテスト | `sfw pnpm test` |
 | 3 Workerのビルド確認 | `sfw pnpm dry-run` |
 | 一時環境での結合検証 | `sfw pnpm test:integration` |
 | 保存・週次処理・MCPを個別に再現 | `sfw pnpm scenario:clip`、`sfw pnpm scenario:digest`、`sfw pnpm scenario:mcp` |
 | ChromiumでPC幅・モバイル幅を検証 | `sfw pnpm test:e2e` |
-| 純粋関数を意図的に壊してテストの検出力を確認 | `sfw pnpm test:mutation` |
 
-PRでは上記の検証とactionlintを実行し、変異検査は週次・手動実行時に追加する。
-PRのWorkerテストでは、変更した実行可能行のうちVitestで通った割合と未実行行をジョブのサマリーに出す。
-80%未満でも警告のみ。全体のカバレッジ下限は引き続き必須。手元では `sfw pnpm test:coverage` の後に
-`node scripts/diff-coverage.mjs origin/main` で追跡中の変更を確認できる。
-カバレッジは `coverage/`、画面と失敗時のトレースは `test-results/` に出力し、CIでは7日間保存する。
+PRでは上記の検証とactionlintを実行する。画面と失敗時のトレースは `test-results/` に出力し、CIでは7日間保存する。
 実サービスとローカルの違いは[ADR 0042](docs/adr/0042-offline-verification.md)を参照。
 
 ## 制約

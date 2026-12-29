@@ -57,7 +57,7 @@ package managerはpnpmで、versionは `package.json` の `packageManager` で�
 | 型・整形・Lint・設計制約 | `sfw pnpm check`（整形は `sfw pnpm format`） |
 | PR前の一括検証 | `sfw pnpm verify`（初回は `sfw pnpm exec playwright install chromium --only-shell`） |
 | 外部サービスなしで一覧を確認 | `pnpm dev:local`（127.0.0.1:8788/clips。E2Eと同時起動しない） |
-| 結合テスト・ブラウザ・変異検査 | `sfw pnpm test:integration` / `sfw pnpm test:e2e` / `sfw pnpm test:mutation` |
+| 結合テスト・ブラウザ | `sfw pnpm test:integration` / `sfw pnpm test:e2e` |
 | テスト | `sfw pnpm test` |
 | 型検査 | `sfw pnpm typecheck` |
 | Worker設定の検証 | `sfw pnpm dry-run`（Bot/Core、MCP Edge、Webの3つ） |
