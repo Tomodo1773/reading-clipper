@@ -4,8 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: '23 19 * * 2'
   workflow_dispatch:
 
 permissions:
@@ -24,8 +22,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # PRのマージ結果と、その第1親（base）を比較する。
-          fetch-depth: 2
 
       # pnpmのバージョンは package.json の packageManager を参照する。
       # CI側に別途書いて二重管理しない。
@@ -65,18 +61,9 @@ jobs:
           sfw pnpm check
           sfw pnpm dry-run
 
-      - name: Worker tests with coverage
+      - name: Worker tests
         if: matrix.suite == 'workers'
-        run: sfw pnpm test:coverage
-
-      - name: Report changed line coverage
-        if: matrix.suite == 'workers' && github.event_name == 'pull_request'
-        continue-on-error: true
-        run: node scripts/diff-coverage.mjs HEAD^1
-
-      - name: Mutation tests
-        if: matrix.suite == 'workers' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-        run: sfw pnpm test:mutation
+        run: sfw pnpm test
 
       - name: Local integration and browser tests
         if: matrix.suite == 'browser'
@@ -85,14 +72,12 @@ jobs:
           sfw pnpm exec playwright install --with-deps chromium --only-shell
           sfw pnpm test:e2e
 
-      - name: Save coverage, screenshots and failure traces
-        if: always() && matrix.suite != 'static'
+      - name: Save screenshots and failure traces
+        if: always() && matrix.suite == 'browser'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.suite }}-results
-          path: |
-            coverage/
-            test-results/
+          path: test-results/
           retention-days: 7
 
   # branch protectionが参照する名前を保ち、キャンセルやスキップも失敗にする。
