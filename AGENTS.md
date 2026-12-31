@@ -1,5 +1,26 @@
 # reading-clipper
 
+## 完了条件
+
+コードを変えたら、次がそろうまで完了にしない。動きを変えない整理でも同じ。
+
+1. 起動して自分で操作し、依頼どおりに動くのを確かめた。
+2. 同じ操作をなぞるテストがあり、処理を壊すと落ちる。画面はブラウザから、それ以外は届くイベントや呼び出しから始めて、表示・保存・送信の結果まで見る。
+3. 失敗したとき、利用者に失敗だと分かる。「無い」と「調べられなかった」を混ぜない。
+4. 外部サービスの呼び方と設定値は、記憶でなく、公式の資料か本物の応答で確かめた。
+5. `sfw pnpm verify` が通った。
+6. この会話を見ていない別のAIが、依頼と差分を見比べた。
+
+そろわない条件、人の手が要る作業、本物でまだ試していないことは、PRと最後の返信に書く。
+
+### このリポジトリでは
+
+- 起動: `pnpm dev:local`（http://127.0.0.1:8788/clips）。Slackの返信と定期実行はここでは試せないので、`scripts/local/scenarios.ts` に試す操作を書いて `sfw pnpm test:integration` で動かす。
+- テストの手本: Slackは `scripts/local/scenarios.ts` の `clip`、定期実行は `digest`、画面は `e2e/clips.spec.ts`
+- 見直しの観点: `lean-code-review` スキル。手元に無ければ、repo-standardsの `skills/lean-code-review/SKILL.md` を読む。
+- マージしても本番に入らないもの: `schema.sql`（D1へ手で流す）、Worker Secrets、Queue
+- 検査や検証環境のしくみを変えるときは、先に `docs/adr/0042-offline-verification.md` と、repo-standardsの `verification.md` を読む。
+
 ## 作業前の確認
 
 作業を始める前に、必ず [`README.md`](README.md) を読み、サービスの目的、機能、構成、制約を確認してください。
@@ -40,13 +61,6 @@
 | `src/errors.ts` | `ClipError` と `ProcessingStage`。失敗をどの段階のものとして扱うかと、Queueでの後始末（会話・翻訳で共通） |
 | `src/excerpt.ts` / `src/html.ts` | Worker側とNode側（バックフィル）の両方から呼びます。同じ入力から必ず同じ結果を出す必要があるため、**何もimportしない**制約があります |
 
-## 変更に合わせた検証
-
-- 機能追加では、新しい振る舞いを検証するテストを追加・更新します。既存テストで十分なら、どのテストで確認できるかをPRに書きます。
-- 不具合修正では、まず修正前に失敗する再現テストを書き、修正後に通ることを確認します。
-- 外部APIを追加するときは、ローカルで通る経路に必要な応答を `scripts/local/fakes.ts` に追加し、本番の認証情報や実通信なしで検証できる状態を保ちます。
-- 新しい処理経路は `scripts/local/scenarios.ts` の結合テスト、画面操作は `e2e/` のブラウザテストを検討します。既存のシナリオで確認できる場合は重複させません。
-
 ## 開発
 
 package managerはpnpmで、versionは `package.json` の `packageManager` で固定しています。CI側に別途versionを書かないでください。
@@ -68,7 +82,7 @@ package managerはpnpmで、versionは `package.json` の `packageManager` で�
 
 `pnpm dev` はローカルのsecretを `.dev.vars` から読みます（gitignore済み）。必要なキーは [`src/types.ts`](src/types.ts) の `Env` です。
 
-ローカルの結合検証は `scripts/local/` が担当します（ADR 0042）。外部応答の追加はFake側で行い、本番Workerにテスト専用の分岐を作りません。Workerの接続やイベント処理を変更したら、入口から副作用までを通すシナリオも確認します。
+ローカルの結合検証は `scripts/local/` が担当します（ADR 0042）。外部応答の追加はFake側で行い、本番Workerにテスト専用の分岐を作りません。
 
 D1のスキーマは `wrangler deploy` では適用されません。`schema.sql` を変更したら `--remote` と `--local` の両方へ手で流してください。`pnpm test` は `schema.sql` をそのまま読んでテーブルを作るため、事前準備は要りません。
 
